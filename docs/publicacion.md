@@ -12,7 +12,7 @@ La compilación pública descarga el verificador desde el alojamiento de la revi
 
 ## Administración de documentos
 
-El panel está en [/admin](https://verificaec-guayas.josyaragundip20.workers.dev/admin). El usuario primero debe existir en Supabase Auth. Una persona con acceso al proyecto puede asignar `app_metadata.role = admin` a esa identidad. Los permisos se aplican tanto en las políticas de Supabase como en la API de OCR. El panel renueva la sesión al abrirse. Si el permiso acaba de cambiar, pulsa **Actualizar permisos**.
+El panel está en [/admin](https://verificaec-guayas.josyaragundip20.workers.dev/admin). Una persona con acceso al proyecto puede asignar `app_metadata.role = admin` a una cuenta confirmada de Supabase Auth. Para un registro manual todavía pendiente, puede reservar el rol en `verifica_private.pending_admin_activations`. La reserva se consume al confirmar el correo. Los permisos se aplican tanto en las políticas de Supabase como en la API de OCR. El panel renueva la sesión al abrirse. Si el permiso acaba de cambiar, pulsa **Actualizar permisos**.
 
 Una copia idéntica al PDF oficial se valida por SHA-256. Las demás copias se analizan y permanecen disponibles para revisión privada. El chat utiliza como evidencia las páginas programáticas cotejadas del CNE.
 
