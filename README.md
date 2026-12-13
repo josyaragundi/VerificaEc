@@ -59,6 +59,8 @@ El token de BotFather se usa solo en la terminal para autenticar la activación 
 
 Para trasladar un bot que ya apunta a un dominio anterior de VerificaEC, usa `-ExpectedBot @nombre_del_bot -MigrateVerificaEC`. El script verifica el nombre con Telegram y solo admite dominios de despliegues previos del proyecto.
 
+Si `TELEGRAM_WEBHOOK_SECRET` ya está configurado en Cloudflare, usa `-WebhookSecretFile` con un archivo local privado que contenga el mismo secreto. El script comprueba el Worker antes de registrar el webhook. Guarda ese archivo fuera de Git.
+
 ## Supabase remoto
 
 El proyecto alojado usa la referencia `akjgxiomxacjlarowjgx`. Las migraciones se gestionan desde la raíz con una sesión de Supabase CLI autorizada para ese proyecto.

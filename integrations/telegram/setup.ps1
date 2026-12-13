@@ -1,7 +1,8 @@
 param(
     [ValidatePattern('^@?[A-Za-z0-9_]{5,32}$')]
     [string] $ExpectedBot,
-    [switch] $MigrateVerificaEC
+    [switch] $MigrateVerificaEC,
+    [string] $WebhookSecretFile
 )
 
 $ErrorActionPreference = 'Stop'
@@ -97,18 +98,25 @@ try {
     }
     Write-Host "Configurando @$($bot.username) para VerificaEC."
 
-    $secret = New-WebhookSecret $token
+    if ($WebhookSecretFile) {
+        $secret = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $WebhookSecretFile).Path).Trim()
+        if ($secret -cnotmatch '\A[A-Za-z0-9_-]{32,128}\z') {
+            throw 'El secreto preparado para el webhook no es válido.'
+        }
+    } else {
+        $secret = New-WebhookSecret $token
 
-    Push-Location -LiteralPath $project
-    $previousAccount = $env:CLOUDFLARE_ACCOUNT_ID
-    try {
-        $env:CLOUDFLARE_ACCOUNT_ID = '7a5b4c0d45c6cb8e698ef34cc6f1cb6d'
-        # El proceso de Wrangler recibe solo la clave del webhook por stdin.
-        $secret | pnpm --filter '@verifica-ec/worker' exec wrangler secret put TELEGRAM_WEBHOOK_SECRET --env review
-        if ($LASTEXITCODE -ne 0) { throw 'Wrangler no pudo guardar el secreto en el Worker.' }
-    } finally {
-        $env:CLOUDFLARE_ACCOUNT_ID = $previousAccount
-        Pop-Location
+        Push-Location -LiteralPath $project
+        $previousAccount = $env:CLOUDFLARE_ACCOUNT_ID
+        try {
+            $env:CLOUDFLARE_ACCOUNT_ID = '7a5b4c0d45c6cb8e698ef34cc6f1cb6d'
+            # El proceso de Wrangler recibe solo la clave del webhook por stdin.
+            $secret | pnpm --filter '@verifica-ec/worker' exec wrangler secret put TELEGRAM_WEBHOOK_SECRET --env review
+            if ($LASTEXITCODE -ne 0) { throw 'Wrangler no pudo guardar el secreto en el Worker.' }
+        } finally {
+            $env:CLOUDFLARE_ACCOUNT_ID = $previousAccount
+            Pop-Location
+        }
     }
 
     $checkStatus = 0
