@@ -26,5 +26,5 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: python -m pip install pytest
+      - run: python -m pip install pytest==9.2.0 scikit-learn==1.10.0
       - run: python -m pytest python/tests
