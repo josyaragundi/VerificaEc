@@ -1,4 +1,4 @@
-import { StrictMode } from "react";
+import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AccountDialog, useAccess } from "./components/Account";
 import { AdminCatalog } from "./components/AdminCatalog";
@@ -12,6 +12,7 @@ import "./admin.css";
 function Admin() {
   const access = useAccess(true);
   const { account, authReady, failed } = access;
+  const [catalogRevision, setCatalogRevision] = useState(0);
   return (
     <div className="admin-shell">
       <header className="admin-bar">
@@ -39,14 +40,21 @@ function Admin() {
             <header className="admin-heading">
               <h1>Documentos fuente</h1>
               <p>
-                Consulta los planes publicados y recibe archivos para revisión.
+                Importa los planes oficiales, revisa sus páginas y publícalas
+                para la consulta en el chat.
               </p>
             </header>
             <div className="admin-grid">
-              <AdminCatalog account={account} />
               <div>
-                <AdminUpload key={account.id} account={account} />
+                <AdminUpload
+                  key={account.id}
+                  account={account}
+                  onPublish={() =>
+                    setCatalogRevision((revision) => revision + 1)
+                  }
+                />
               </div>
+              <AdminCatalog account={account} revision={catalogRevision} />
             </div>
             <AdminEvaluation key={account.id} account={account} />
           </>

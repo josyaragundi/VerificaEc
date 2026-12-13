@@ -6,7 +6,7 @@ import {
   verifyLiteralQuote,
   verifyProvenance,
 } from "@verifica-ec/verification";
-import { Hono } from "hono";
+import { Hono, type Handler, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { answerQuestion } from "./chat.ts";
 import { createWorkerRetrieval } from "./retrieval.ts";
@@ -34,9 +34,35 @@ const candidateUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 app.get("/health", (context) => context.json<HealthResponse>({ status: "ok" }));
 
-// Permite al panel comparar una copia subida con el PDF oficial del CNE sin
-// exponer credenciales ni convertir una fuente ajena en evidencia pública.
-app.get("/api/source-digest", async (context) => {
+const requireAdmin: MiddlewareHandler<{ Bindings: Bindings }> = async (
+  context,
+  next,
+) => {
+  const token = context.req.header("authorization");
+  if (!token?.startsWith("Bearer "))
+    return context.json({ error: "Inicia sesión como administrador." }, 401);
+  const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } = context.env;
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY)
+    return context.json(
+      { error: "La administración no está disponible." },
+      503,
+    );
+  const allowed = await fetch(new URL("/rest/v1/rpc/is_admin", SUPABASE_URL), {
+    method: "POST",
+    headers: { apikey: SUPABASE_PUBLISHABLE_KEY, authorization: token },
+    signal: AbortSignal.timeout(8000),
+  })
+    .then(async (response) => response.ok && (await response.json()) === true)
+    .catch(() => false);
+  if (!allowed)
+    return context.json(
+      { error: "Se requieren permisos de administración." },
+      403,
+    );
+  await next();
+};
+
+const officialSource: Handler<{ Bindings: Bindings }> = async (context) => {
   const sourceUrl = context.req.query("url") ?? "";
   if (
     !/^https:\/\/backend-apps\.cne\.gob\.ec\/vi\/api\/Catalogos\/PlanTrabajo\/\d+\/\d+\/\d+$/.test(
@@ -45,31 +71,107 @@ app.get("/api/source-digest", async (context) => {
   )
     return context.json({ error: "La fuente no pertenece al CNE." }, 400);
   try {
+    const limit = 50_000_000;
     const response = await fetch(sourceUrl, {
       headers: { accept: "application/pdf" },
+      redirect: "error",
+      signal: AbortSignal.timeout(35_000),
       cf: { cacheTtl: 300, cacheEverything: true },
     });
-    if (!response.ok)
+    if (!response.ok || !response.body)
       return context.json({ error: "Fuente no disponible." }, 502);
-    const body = await response.arrayBuffer();
-    if (body.byteLength > 50_000_000)
+    if (Number(response.headers.get("content-length")) > limit) {
+      await response.body.cancel();
       return context.json(
         { error: "La fuente supera el límite permitido." },
         413,
       );
+    }
+    let bytes = 0;
+    const boundedBody = response.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          bytes += chunk.byteLength;
+          if (bytes > limit) throw new Error("source-limit");
+          controller.enqueue(chunk);
+        },
+      }),
+    );
+    const body = await new Response(boundedBody).arrayBuffer();
+    const header = new TextDecoder().decode(body.slice(0, 1024));
+    if (!header.includes("%PDF-"))
+      return context.json(
+        { error: "El enlace del CNE no devolvió un PDF." },
+        422,
+      );
+    if (context.req.path === "/api/source-pdf")
+      return context.body(body, 200, { "Content-Type": "application/pdf" });
     const digest = await crypto.subtle.digest("SHA-256", body);
     return context.json({
       sha256: [...new Uint8Array(digest)]
         .map((byte) => byte.toString(16).padStart(2, "0"))
         .join(""),
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === "source-limit")
+      return context.json(
+        { error: "La fuente supera el límite permitido." },
+        413,
+      );
     return context.json({ error: "No se pudo comprobar la fuente." }, 502);
   }
-});
+};
+app.get("/api/source-digest", requireAdmin, officialSource);
+app.get("/api/source-pdf", requireAdmin, officialSource);
+
+app.post(
+  "/api/source-embeddings",
+  requireAdmin,
+  bodyLimit({ maxSize: 150_000 }),
+  async (context) => {
+    const text = (
+      await context.req.json<{ text?: unknown }>().catch(() => null)
+    )?.text;
+    if (
+      !Array.isArray(text) ||
+      !text.length ||
+      text.length > 16 ||
+      !text.every(
+        (fragment) =>
+          typeof fragment === "string" &&
+          fragment.length > 0 &&
+          fragment.length <= 7000,
+      )
+    )
+      return context.json(
+        { error: "Los fragmentos para indexación no son válidos." },
+        400,
+      );
+    try {
+      const result = await context.env.AI?.run("@cf/baai/bge-m3", { text });
+      if (
+        !result ||
+        !("data" in result) ||
+        !result.data ||
+        result.data.length !== text.length ||
+        !result.data.every(
+          (vector) => vector.length === 1024 && vector.every(Number.isFinite),
+        )
+      )
+        throw new Error("embeddings");
+      return context.json({ vectors: result.data });
+    } catch {
+      return context.json(
+        { error: "La búsqueda semántica no está disponible." },
+        502,
+      );
+    }
+  },
+);
 
 app.post(
   "/api/ocr",
+  requireAdmin,
   bodyLimit({
     maxSize: 8_000_000,
     onError: (context) =>
@@ -79,32 +181,11 @@ app.post(
       ),
   }),
   async (context) => {
-    const token = context.req.header("authorization");
-    if (!token?.startsWith("Bearer "))
-      return context.json(
-        { error: "Inicia sesión para analizar archivos." },
-        401,
-      );
-    const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, AI } = context.env;
-    if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY || !AI)
+    const { AI } = context.env;
+    if (!AI)
       return context.json(
         { error: "El OCR automático no está disponible." },
         503,
-      );
-    const allowed = await fetch(
-      new URL("/rest/v1/rpc/is_admin", SUPABASE_URL),
-      {
-        method: "POST",
-        headers: { apikey: SUPABASE_PUBLISHABLE_KEY, authorization: token },
-        signal: AbortSignal.timeout(5000),
-      },
-    )
-      .then(async (response) => response.ok && (await response.json()) === true)
-      .catch(() => false);
-    if (!allowed)
-      return context.json(
-        { error: "El análisis requiere permiso de administración." },
-        403,
       );
     const body = await context.req
       .json<Record<string, unknown> | null>()

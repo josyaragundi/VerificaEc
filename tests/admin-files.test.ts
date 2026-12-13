@@ -3,7 +3,10 @@ import { test } from "node:test";
 import {
   sourceDisplayName,
   sourceFileAccept,
+  sourceImageRegions,
   sourceObjectName,
+  mergeSourceText,
+  officialSourceUrl,
   validateSourceFile,
 } from "../apps/web/src/lib/admin-files.ts";
 
@@ -43,4 +46,42 @@ test("acepta escaneos en PNG, JPEG y WebP en el mismo formulario", () => {
     );
   }
   assert.ok(validateSourceFile({ name: "Escaneo.svg", size: 30 }).error);
+});
+
+test("reconoce el enlace directo y conserva la procedencia al quitar la referencia de página", () => {
+  const url =
+    "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/1522/4707";
+  assert.equal(officialSourceUrl(" " + url + "#page=3 "), url);
+  assert.equal(
+    officialSourceUrl(url.replace(".gob.ec", ".gob.ec.example.org")),
+    "",
+  );
+  assert.equal(officialSourceUrl(url + "?redirect=other"), "");
+});
+
+test("combina texto digital y OCR sin repetir líneas ni trasladar datos personales", () => {
+  assert.equal(
+    mergeSourceText("Atención a los barrios.\nContacto persona@example.org", [
+      "Atencion a los barrios.\nNueva biblioteca comunitaria.\nCédula 1234567890",
+      "Nueva biblioteca comunitaria.\n[SIN_TEXTO]",
+    ]),
+    "Atención a los barrios.\nNueva biblioteca comunitaria.",
+  );
+});
+
+test("delimita las regiones escaneadas y recorta los bordes de la página", () => {
+  assert.deepEqual(
+    sourceImageRegions(
+      [
+        0.25, 0.5, 0.25, 0.75, 0.75, 0.5, 0.25, 0.5, 0.25, 0.75, 0.75, 0.5,
+        -0.25, 0, -0.25, 0.25, 0.25, 0,
+      ],
+      800,
+      1200,
+    ),
+    [
+      { x: 0, y: 0, width: 200, height: 300 },
+      { x: 200, y: 600, width: 400, height: 300 },
+    ],
+  );
 });

@@ -218,22 +218,89 @@
 .status-failed {
   color: #993636;
 }
-.admin-link-control {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  flex: 1 1 20rem;
-  justify-content: flex-end;
+.admin-import-form fieldset,
+.admin-field,
+.admin-candidate-fields,
+.admin-review-pages {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
 }
-.admin-link-control select {
+.admin-import-form fieldset {
+  gap: 14px;
+  margin-top: 18px;
+}
+.admin-import-form fieldset > small {
+  margin-top: -8px;
+  color: var(--muted);
+}
+.admin-field {
+  gap: 5px;
+}
+.admin-field > span {
+  font-weight: 650;
+}
+.admin-field :is(input, select),
+.admin-review-page textarea {
   min-height: 40px;
-  max-width: 100%;
+  width: 100%;
   padding: 8px 10px;
   border: 1px solid #cbdcd0;
   border-radius: 8px;
   background: white;
   color: var(--ink);
+}
+.admin-import-form .admin-selection {
+  margin-top: 0;
+}
+.admin-import-form .primary,
+.admin-import-form .secondary {
+  justify-self: start;
+}
+.admin-card .admin-linked-plan,
+.admin-card .admin-progress {
+  color: #1f6846;
+  font-weight: 600;
+}
+.admin-review-pages {
+  margin: 14px 0;
+  max-height: 34rem;
+  overflow-y: auto;
+}
+.admin-review-page {
+  padding: 10px 12px;
+  background: #f9fcfa;
+  border: 1px solid #e0eae2;
+  border-radius: 8px;
+}
+.admin-review-page details {
+  margin-top: 6px;
+  color: var(--muted);
+}
+.admin-review-page textarea {
+  margin-top: 6px;
+  resize: vertical;
+}
+.admin-review-page input,
+.admin-review-confirm input {
+  margin-right: 6px;
+  accent-color: var(--accent);
+}
+.admin-review-confirm {
+  display: block;
+  margin: 12px 0;
+}
+.admin-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin-card [target="_blank"] {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.admin-card [target="_blank"] svg {
+  display: inline;
 }
 .sr-only {
   position: absolute;

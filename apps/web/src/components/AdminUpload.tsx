@@ -1,927 +1,805 @@
 import { useEffect, useRef, useState } from "react";
-import { GlobalWorkerOptions, OPS, getDocument } from "pdfjs-dist";
-import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import type { Account } from "@/lib/history";
 import {
+  mergeSourceText,
+  officialSourceUrl,
   sourceBucket,
-  sourceDisplayName,
-  sourceFileAccept,
-  sourceObjectName,
   validateSourceFile,
 } from "@/lib/admin-files";
+import {
+  analysisLease,
+  analyzeSource,
+  downloadOfficialSource,
+  openSource,
+  publishSource,
+  recentSources,
+  sourceCatalog,
+  sourceError,
+  verifySource,
+  type SourceCatalog,
+  type SourceDocument,
+  type SourceStatus,
+  type SourceUpload,
+  type SourceVerification,
+} from "@/lib/admin-sources";
+import type { Account } from "@/lib/history";
+import type { SourcePage } from "@/lib/source-ocr";
 import { Icon } from "./Icons";
 
-GlobalWorkerOptions.workerSrc = workerSrc;
-
-type Selection = { file: File; path: string; contentType: string };
-type SourceStatus =
-  | "uploaded"
-  | "linked"
-  | "ocr_pending"
-  | "processing"
-  | "ready"
-  | "review_required"
-  | "failed"
-  | "not_registered";
-type DocumentOption = {
-  id: string;
-  title: string;
-  candidateName: string;
-  office: string;
-  sourceUrl: string;
-  pages: number[];
+type Review = {
+  upload: SourceUpload;
+  plan: SourceDocument;
+  pages: SourcePage[];
+  verification?: SourceVerification;
+  revision: string | null;
 };
-type UploadSummary = {
-  path: string;
-  name: string;
-  uploadedAt: string;
-  sizeBytes?: number;
-  contentType?: string;
-  status: SourceStatus;
-  documentId?: string;
-  documentTitle?: string;
-  candidateName?: string;
-  uploadedBy?: string;
-};
-type UploadList =
-  { status: "loading" | "error" } | { status: "ready"; files: UploadSummary[] };
 
-const recentLimit = 20;
-const dateFormat = new Intl.DateTimeFormat("es-EC", {
+const statusLabels: Record<SourceStatus, string> = {
+  uploaded: "Pendiente de vincular",
+  not_registered: "Pendiente de vincular",
+  linked: "Pendiente de análisis",
+  ocr_pending: "Pendiente de análisis",
+  processing: "Analizando",
+  ready: "Disponible en el chat",
+  review_required: "Pendiente de revisión",
+  failed: "El análisis se interrumpió",
+};
+const verificationLabels: Record<SourceVerification, string> = {
+  matching: "La copia coincide con el PDF oficial del CNE.",
+  different:
+    "La copia difiere del original. Coteja el texto y la numeración de las páginas con el PDF oficial.",
+  unavailable:
+    "El CNE no devolvió un PDF verificable. Comprueba el enlace antes de publicar.",
+};
+const methods = {
+  digital: "Texto digital",
+  ocr: "Escaneo · OCR",
+  mixed: "Texto e imágenes · OCR",
+  empty: "Sin texto legible",
+};
+const dates = new Intl.DateTimeFormat("es-EC", {
   dateStyle: "medium",
   timeStyle: "short",
   timeZone: "America/Guayaquil",
 });
 
-const statusLabels: Record<SourceStatus, string> = {
-  uploaded: "Subido · pendiente de vincular",
-  not_registered: "Subido · falta registrar",
-  linked: "Vinculado · pendiente de OCR",
-  ocr_pending: "Vinculado · pendiente de OCR",
-  processing: "Procesando OCR",
-  ready: "Copia oficial verificada",
-  review_required: "Transcripción privada",
-  failed: "Procesamiento fallido",
-};
-
-function normalize(value: string) {
-  return value
-    .toLocaleLowerCase("es-EC")
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-async function documentOptions(
-  client: Account["client"],
-): Promise<DocumentOption[]> {
-  const { data: docs, error } = await client
-    .from("documents")
-    .select("id,title,office,candidate_id,cne_source_url")
-    .eq("processing_status", "ready")
-    // The ingestion flow keeps superseded copies for auditability and marks
-    // only the current copy as consultable. The admin linker must use the
-    // same public set, otherwise old copies appear as duplicate plans.
-    .eq("consultation_enabled", true)
-    .order("title")
-    .limit(100);
-  if (error) throw error;
-  const rows = (docs ?? []) as Array<{
-    id: string;
-    title: string;
-    office: string;
-    candidate_id: string;
-    cne_source_url: string;
-  }>;
-  const ids = [...new Set(rows.map((row) => row.candidate_id))];
-  if (!ids.length) return [];
-  const { data: candidates, error: candidateError } = await client
-    .from("candidates")
-    .select("id,name")
-    .in("id", ids);
-  if (candidateError) throw candidateError;
-  const { data: pageRows, error: pageError } = await client
-    .from("document_pages")
-    .select("document_id,page_number")
-    .in(
-      "document_id",
-      rows.map((row) => row.id),
-    );
-  if (pageError) throw pageError;
-  const pages = new Map<string, number[]>();
-  for (const row of (pageRows ?? []) as Array<{
-    document_id: string;
-    page_number: number;
-  }>) {
-    const list = pages.get(row.document_id) ?? [];
-    list.push(row.page_number);
-    pages.set(row.document_id, list);
-  }
-  const names = new Map(
-    ((candidates ?? []) as Array<{ id: string; name: string }>).map((row) => [
-      row.id,
-      row.name,
-    ]),
-  );
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    office: row.office,
-    candidateName: names.get(row.candidate_id) ?? row.title,
-    sourceUrl: row.cne_source_url,
-    pages: (pages.get(row.id) ?? []).sort((a, b) => a - b),
-  }));
-}
-
-function inferDocument(name: string, options: DocumentOption[]) {
-  const haystack = normalize(name).replaceAll(" ", "");
-  return options.find((option) => {
-    const parts = normalize(option.candidateName).split(" ");
-    const surname = parts.slice(-2).join("");
-    return (
-      (surname.length >= 7 && haystack.includes(surname)) ||
-      haystack.includes(normalize(option.candidateName).replaceAll(" ", ""))
-    );
-  });
-}
-
-async function recentUploads(
-  client: Account["client"],
-  options: DocumentOption[],
-): Promise<UploadSummary[]> {
-  const storage = client.storage.from(sourceBucket);
-  const { data: folders, error } = await storage.list("", {
-    sortBy: { column: "name", order: "desc" },
-    limit: recentLimit,
-  });
-  if (error) throw error;
-
-  const recent: UploadSummary[] = [];
-  for (const folder of folders) {
-    if (folder.id || !/^\d{4}-\d{2}-\d{2}$/.test(folder.name)) continue;
-    const { data: files, error: listError } = await storage.list(folder.name, {
-      sortBy: { column: "created_at", order: "desc" },
-      limit: recentLimit - recent.length,
-    });
-    if (listError) throw listError;
-    for (const file of files) {
-      if (file.id && file.created_at) {
-        const metadata = file.metadata as
-          { size?: number; mimetype?: string } | null | undefined;
-        recent.push({
-          path: folder.name + "/" + file.name,
-          name: sourceDisplayName(file.name),
-          uploadedAt: file.created_at,
-          sizeBytes: metadata?.size,
-          contentType: metadata?.mimetype,
-          status: "not_registered",
-        });
-      }
-    }
-    if (recent.length === recentLimit) break;
-  }
-  const paths = recent.map((file) => file.path);
-  const { data: rows, error: rowError } = paths.length
-    ? await client
-        .from("document_source_uploads")
-        .select(
-          "storage_path,original_name,content_type,size_bytes,document_id,status,uploaded_by",
-        )
-        .in("storage_path", paths)
-    : { data: [], error: null };
-  if (rowError) throw rowError;
-  const byPath = new Map(
-    (
-      (rows ?? []) as Array<{
-        storage_path: string;
-        original_name: string;
-        content_type: string;
-        size_bytes: number;
-        document_id: string | null;
-        status: SourceStatus;
-        uploaded_by: string | null;
-      }>
-    ).map((row) => [row.storage_path, row]),
-  );
-  const byDocument = new Map(options.map((option) => [option.id, option]));
-  return recent.map((file) => {
-    const row = byPath.get(file.path);
-    const option = row?.document_id
-      ? byDocument.get(row.document_id)
-      : undefined;
-    return {
-      ...file,
-      name: row?.original_name ?? file.name,
-      sizeBytes: row?.size_bytes ?? file.sizeBytes,
-      contentType: row?.content_type ?? file.contentType,
-      status: row?.status ?? file.status,
-      documentId: row?.document_id ?? undefined,
-      documentTitle: option?.title,
-      candidateName: option?.candidateName,
-      uploadedBy: row?.uploaded_by ?? undefined,
-    };
-  });
-}
-
-function formatSize(value?: number) {
-  if (!value) return "";
-  return value < 1_000_000
-    ? `${Math.max(1, Math.round(value / 1000))} KB`
-    : `${(value / 1_000_000).toFixed(1)} MB`;
-}
-
-async function sha256(blob: Blob) {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    await blob.arrayBuffer(),
-  );
-  return [...new Uint8Array(digest)]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-async function matchesOfficialCopy(
-  client: Account["client"],
-  path: string,
-  sourceUrl: string,
-) {
-  try {
-    const [{ data: file, error }, digestResponse] = await Promise.all([
-      client.storage.from(sourceBucket).download(path),
-      fetch("/api/source-digest?url=" + encodeURIComponent(sourceUrl), {
-        cache: "no-store",
-      }),
-    ]);
-    if (error || !file || !digestResponse.ok) return false;
-    const digest = (await digestResponse.json()) as { sha256?: string };
-    return !!digest.sha256 && digest.sha256 === (await sha256(file));
-  } catch {
-    return false;
-  }
-}
-
-const privateLine =
-  /\b\d{9,13}\b|\b\d[\s.-]{1,2}(?:\d[\s.-]?){7,11}\d\b|@|\bc[eé]dula\b|\bfirma(?:do)? electr[oó]nic/i;
-
-function cleanOcrText(value: string) {
-  return value
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line && !privateLine.test(line))
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-type ExtractedPage = { page: number; text?: string; image?: string };
-
-async function* extractPageBatches(file: File, defaultPage: number) {
-  if (file.type === "text/plain" || /\.txt$/i.test(file.name)) {
-    yield [{ page: defaultPage, text: await file.text() }];
-    return;
-  }
-  if (file.type.startsWith("image/")) {
-    const pageMatch = /(?:p[aá]g(?:ina)?|page)[ _-]?(\d+)/i.exec(file.name);
-    const page = pageMatch ? Number(pageMatch[1]) : defaultPage;
-    if (!Number.isSafeInteger(page) || page < 1 || page > 999)
-      throw new Error("El número de página de la imagen no es válido.");
-    const image = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error ?? new Error("read"));
-      reader.readAsDataURL(file);
-    });
-    yield [{ page, image }];
-    return;
-  }
-  if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name))
-    throw new Error("Convierte el documento a PDF para analizarlo.");
-
-  const task = getDocument({
-    data: new Uint8Array(await file.arrayBuffer()),
-    disableWorkerRendering: true,
-  });
-  const imageOperators = new Set([
-    OPS.paintImageXObject,
-    OPS.paintImageXObjectRepeat,
-    OPS.paintInlineImageXObject,
-    OPS.paintInlineImageXObjectGroup,
-  ]);
-  try {
-    const pdf = await task.promise;
-    if (pdf.numPages > 160)
-      throw new Error("El análisis admite PDF de hasta 160 páginas.");
-    let batch: ExtractedPage[] = [];
-    for (let number = 1; number <= pdf.numPages; number++) {
-      const page = await pdf.getPage(number);
-      const [textContent, operations] = await Promise.all([
-        page.getTextContent(),
-        page.getOperatorList(),
-      ]);
-      const text = textContent.items
-        .map((item) =>
-          "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "",
-        )
-        .join("");
-      let image: string | undefined;
-      if (
-        operations.fnArray.some((operation) => imageOperators.has(operation))
-      ) {
-        const base = page.getViewport({ scale: 1 });
-        const viewport = page.getViewport({
-          scale: Math.min(2, 2200 / Math.max(base.width, base.height)),
-        });
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.ceil(viewport.width);
-        canvas.height = Math.ceil(viewport.height);
-        await page.render({
-          canvas,
-          canvasContext: canvas.getContext("2d")!,
-          viewport,
-        }).promise;
-        image = canvas.toDataURL("image/jpeg", 0.86);
-        canvas.width = canvas.height = 1;
-      }
-      page.cleanup();
-      batch.push({ page: number, text, image });
-      if (batch.length === 3) {
-        yield batch;
-        batch = [];
-      }
-    }
-    if (batch.length) yield batch;
-  } finally {
-    await task.destroy();
-  }
-}
-
-async function runOcr(image: string, accessToken: string) {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 20_000);
-  let response: Response;
-  try {
-    response = await fetch("/api/ocr", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: "Bearer " + accessToken,
-      },
-      body: JSON.stringify({ image }),
-      signal: controller.signal,
-    });
-  } finally {
-    window.clearTimeout(timeout);
-  }
-  const body = (await response.json().catch(() => null)) as {
-    text?: string;
-    error?: string;
-  } | null;
-  if (!response.ok || typeof body?.text !== "string")
-    throw new Error(body?.error ?? "No se pudo transcribir la imagen.");
-  return cleanOcrText(body.text);
-}
-
-async function processOcr(
-  client: Account["client"],
-  file: File,
-  path: string,
-  document: DocumentOption,
-) {
-  const { data, error } = await client.auth.getSession();
-  if (error || !data.session) throw new Error("Vuelve a iniciar sesión.");
-  const token = data.session.access_token;
-  const pages: Array<{ page: number; text: string }> = [];
-  for await (const batch of extractPageBatches(file, document.pages[0] ?? 1)) {
-    const processed = await Promise.all(
-      batch.map(async ({ page, text, image }) => {
-        const digital = cleanOcrText(text ?? "");
-        let scanned = "";
-        if (image) {
-          try {
-            scanned = await runOcr(image, token);
-          } catch {
-            throw new Error(
-              `No se pudo completar el OCR de la página ${page}.`,
-            );
-          }
-        }
-        const result =
-          !scanned || normalize(digital).includes(normalize(scanned))
-            ? digital
-            : normalize(scanned).includes(normalize(digital))
-              ? scanned
-              : [digital, scanned].filter(Boolean).join("\n\n");
-        return { page, text: result };
-      }),
-    );
-    pages.push(...processed.filter((page) => page.text));
-  }
-  if (!pages.length)
-    throw new Error("No se encontró texto legible en el archivo.");
-
-  const { error: updateError } = await client
-    .from("document_source_uploads")
-    .update({
-      status: "review_required",
-      processed_at: new Date().toISOString(),
-      error_message: null,
-      ocr_pages: pages,
-    })
-    .eq("storage_path", path)
-    .eq("status", "processing");
-  if (updateError) throw updateError;
-}
-
-export function AdminUpload({ account }: { account: Account }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [transcript, setTranscript] = useState<{
-    path: string;
-    pages: Array<{ page: number; text: string }>;
-  }>();
-  const uploading = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [selection, setSelection] = useState<Selection>();
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [list, setList] = useState<UploadList>({ status: "loading" });
-  const [documents, setDocuments] = useState<DocumentOption[]>([]);
-  const [targets, setTargets] = useState<Record<string, string>>({});
-  const [linkingPath, setLinkingPath] = useState("");
-  const [processingPath, setProcessingPath] = useState("");
-  const [reload, setReload] = useState(0);
+export function AdminUpload({
+  account,
+  onPublish,
+}: {
+  account: Account;
+  onPublish: () => void;
+}) {
   const { client } = account;
+  const input = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const busy = useRef(false);
+  const [progress, setProgress] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [catalog, setCatalog] = useState<SourceCatalog>();
+  const [uploads, setUploads] = useState<SourceUpload[]>();
+  const [loadError, setLoadError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [selection, setSelection] = useState<{ file: File; path: string }>();
+  const [existing, setExisting] = useState<SourceUpload>();
+  const [link, setLink] = useState("");
+  const [candidate, setCandidate] = useState("");
+  const [review, setReview] = useState<Review>();
+  const [selectedPages, setSelectedPages] = useState<number[]>([]);
+  const [edits, setEdits] = useState<Record<number, string>>({});
+  const [confirmed, setConfirmed] = useState(false);
+  const officialUrl = officialSourceUrl(link);
+  const matchingPlan = catalog?.documents.find(
+    (document) => document.cne_source_url === officialUrl,
+  );
 
   useEffect(() => {
     let active = true;
-    void documentOptions(client)
-      .then((options) => {
+    Promise.all([sourceCatalog(client), recentSources(client)])
+      .then(([options, files]) => {
         if (!active) return;
-        setDocuments(options);
-        return recentUploads(client, options);
-      })
-      .then((files) => {
-        if (active && files) setList({ status: "ready", files });
+        setCatalog(options);
+        setUploads(files);
+        setLoadError(false);
       })
       .catch(() => {
-        if (active) setList({ status: "error" });
+        if (active) setLoadError(true);
       });
     return () => {
       active = false;
     };
-  }, [client, reload]);
+  }, [client, revision]);
 
-  function refreshList() {
-    setList({ status: "loading" });
-    setReload((value) => value + 1);
+  const reviewPath = review?.upload.storage_path;
+  useEffect(() => {
+    if (reviewPath) reviewHeading.current?.focus();
+  }, [reviewPath]);
+
+  function refresh() {
+    setRevision((value) => value + 1);
   }
 
   function select(files: FileList | null) {
-    if (uploading.current || !files?.length) return;
+    if (busy.current || !files?.length) return;
     setError("");
-    setSuccess("");
-    setSelection(undefined);
-    if (files.length !== 1) {
-      setError("Selecciona un solo archivo por subida.");
-      return;
-    }
+    setNotice("");
     const file = files[0];
-    const validation = validateSourceFile(file);
-    if (validation.error !== undefined) {
-      setError(validation.error);
+    const result = validateSourceFile(file);
+    if (
+      files.length !== 1 ||
+      result.error ||
+      result.contentType !== "application/pdf"
+    ) {
+      setError(result.error ?? "Selecciona un solo archivo PDF.");
       return;
     }
-    const date = new Date().toISOString().slice(0, 10);
-    const path =
-      date + "/" + crypto.randomUUID() + "-" + sourceObjectName(file.name);
-    setSelection({ file, path, contentType: validation.contentType });
+    setExisting(undefined);
+    setSelection({
+      file,
+      path:
+        new Date().toISOString().slice(0, 10) +
+        "/" +
+        crypto.randomUUID() +
+        "-documento.pdf",
+    });
   }
 
-  async function upload() {
-    if (!selection || uploading.current) return;
-    const { file, path, contentType } = selection;
-    uploading.current = true;
-    setBusy(true);
-    setError("");
-    setSuccess("");
-    try {
-      const result = await client.storage
-        .from(sourceBucket)
-        .upload(path, file, {
-          upsert: false,
-          contentType,
-        });
-      if (result.error) throw result.error;
-      const inferred = inferDocument(file.name, documents);
-      const { error: registrationError } = await client
-        .from("document_source_uploads")
-        .insert({
-          storage_path: path,
-          original_name: file.name,
-          content_type: contentType,
-          size_bytes: file.size,
-          document_id: inferred?.id ?? null,
-          status: inferred ? "ocr_pending" : "uploaded",
-          uploaded_by: account.id,
-          linked_at: inferred ? new Date().toISOString() : null,
-        });
-      const verified =
-        !registrationError &&
-        !!inferred &&
-        (await matchesOfficialCopy(client, path, inferred.sourceUrl));
-      if (verified) {
-        const { error: readyError } = await client
-          .from("document_source_uploads")
-          .update({ status: "ready", processed_at: new Date().toISOString() })
-          .eq("storage_path", path);
-        if (readyError) throw readyError;
-        setSuccess(
-          `Se guardó, verificó y procesó «${file.name}» con ${inferred?.candidateName}. Ya está listo para el chat.`,
-        );
-      } else if (registrationError) {
-        setSuccess(
-          `Se guardó «${file.name}», pero falta registrar su estado. Pulsa Actualizar.`,
-        );
-      } else if (inferred) {
-        setSuccess(`Procesando automáticamente el OCR de «${file.name}»…`);
-        await client
-          .from("document_source_uploads")
-          .update({ status: "processing", error_message: null })
-          .eq("storage_path", path);
-        try {
-          await processOcr(client, file, path, inferred);
-          setSuccess(
-            `Se analizó «${file.name}». La transcripción está disponible para revisión privada.`,
-          );
-        } catch {
-          await client
-            .from("document_source_uploads")
-            .update({
-              status: "failed",
-              error_message:
-                "El OCR automático no pudo completar todas las páginas.",
-            })
-            .eq("storage_path", path);
-          setSuccess(
-            `Se guardó y vinculó «${file.name}», pero el OCR no pudo completar todas las páginas. Revisa el estado en la lista.`,
-          );
-        }
-      } else {
-        setSuccess(
-          `Se guardó «${file.name}». Selecciona el plan al que corresponde para vincularlo.`,
-        );
-      }
-      setSelection(undefined);
-      refreshList();
-    } catch {
-      setError(
-        "No pudimos confirmar la subida. Revisa la lista o vuelve a intentarlo.",
-      );
-      refreshList();
-    } finally {
-      uploading.current = false;
-      setBusy(false);
-    }
+  function showReview(next?: Review) {
+    setReview(next);
+    setSelectedPages([]);
+    setEdits({});
+    setConfirmed(false);
   }
 
-  async function linkFile(file: UploadSummary) {
-    const documentId = targets[file.path];
-    if (!documentId || linkingPath) return;
-    const document = documents.find((doc) => doc.id === documentId);
-    if (!document) return;
-    setLinkingPath(file.path);
+  async function run(
+    label: string,
+    action: () => Promise<void>,
+    fallback: string,
+  ) {
+    if (busy.current) return;
+    busy.current = true;
     setError("");
+    setNotice("");
+    setProgress(label);
     try {
-      const { error: linkError } = await client
-        .from("document_source_uploads")
-        .upsert(
-          {
-            storage_path: file.path,
-            original_name: file.name,
-            content_type: file.contentType ?? "application/octet-stream",
-            size_bytes: file.sizeBytes ?? 1,
-            document_id: documentId,
-            status: "ocr_pending",
-            uploaded_by: account.id,
-            linked_at: new Date().toISOString(),
-          },
-          { onConflict: "storage_path" },
-        );
-      if (linkError) throw linkError;
-      setSuccess(
-        `Archivo vinculado con ${document.candidateName}. Analizando textos e imágenes…`,
-      );
-      await analyzeFile(file, document);
+      await action();
     } catch (error) {
-      console.error("VerificaEC: fallo al analizar el archivo", error);
-      const detail =
-        error instanceof Error && error.message
-          ? error.message.slice(0, 240)
-          : typeof error === "object" && error !== null
-            ? JSON.stringify(error).slice(0, 240)
-            : String(error ?? "error desconocido");
-      await client
-        .from("document_source_uploads")
-        .update({
-          status: "failed",
-          error_message: `El análisis automático no pudo completar el archivo: ${detail}`,
-        })
-        .eq("storage_path", file.path);
-      setError(
-        "El archivo se vinculó, pero el análisis automático falló. Revisa el estado e inténtalo de nuevo.",
-      );
-      refreshList();
+      setError(sourceError(error, fallback));
     } finally {
-      setLinkingPath("");
+      busy.current = false;
+      setProgress("");
+      refresh();
     }
   }
 
-  async function showTranscript(path: string) {
-    if (transcript?.path === path) {
-      setTranscript(undefined);
+  async function analyze(
+    upload: SourceUpload,
+    plan: SourceDocument,
+    file?: File,
+  ) {
+    setProgress("Analizando el PDF…");
+    const analysis = await analyzeSource(client, upload, plan, file, (page) =>
+      setProgress(`Páginas analizadas hasta la ${page}…`),
+    );
+    showReview({ upload, plan, ...analysis });
+  }
+
+  async function submit(fields: FormData) {
+    if (!officialUrl) {
+      setError("Pega el enlace directo del PDF oficial del CNE.");
       return;
     }
-    setError("");
-    const { data, error } = await client
-      .from("document_source_uploads")
-      .select("ocr_pages")
-      .eq("storage_path", path)
-      .single();
-    if (error) setError("No se pudo abrir la transcripción privada.");
-    else setTranscript({ path, pages: data.ocr_pages });
+    await run(
+      "Guardando el PDF en privado…",
+      async () => {
+        let upload = existing;
+        let file = selection?.file;
+        if (!upload) {
+          const name =
+            "Plan-CNE-" + officialUrl.split("/").slice(-2).join("-") + ".pdf";
+          const path =
+            selection?.path ??
+            new Date().toISOString().slice(0, 10) +
+              "/" +
+              crypto.randomUUID() +
+              "-documento.pdf";
+          if (!file) {
+            setProgress("Descargando el PDF oficial…");
+            file = new File(
+              [await downloadOfficialSource(client, officialUrl)],
+              name,
+              { type: "application/pdf" },
+            );
+          }
+          const { error } = await client.storage
+            .from(sourceBucket)
+            .upload(path, file, {
+              contentType: "application/pdf",
+              upsert: true,
+            });
+          if (error)
+            throw new Error(
+              "No se pudo guardar el PDF. Revisa su tamaño y vuelve a intentarlo.",
+            );
+          upload = {
+            storage_path: path,
+            original_name: file.name,
+            content_type: "application/pdf",
+            size_bytes: file.size,
+            created_at: new Date().toISOString(),
+            document_id: null,
+            status: "not_registered",
+          };
+          setExisting(upload);
+          setSelection(undefined);
+        }
+        const { data: documentId, error } = await client.rpc(
+          "register_document_source",
+          {
+            p_path: upload.storage_path,
+            p_name: upload.original_name,
+            p_type: upload.content_type,
+            p_bytes: upload.size_bytes,
+            p_source_url: officialUrl,
+            p_title: fields.get("title"),
+            p_candidate:
+              matchingPlan?.candidate_id ??
+              (candidate === "new" ? null : candidate || null),
+            p_candidate_name: fields.get("candidateName"),
+            p_office: fields.get("office"),
+            p_election: fields.get("election"),
+            p_jurisdiction: fields.get("jurisdiction"),
+            p_organization: fields.get("organization"),
+          },
+        );
+        if (error) throw error;
+        const { data: plan, error: planError } = await client
+          .from("documents")
+          .select("id,title,candidate_id,cne_source_url,source_page")
+          .eq("id", documentId)
+          .single();
+        if (planError || !plan)
+          throw new Error(
+            "El PDF se guardó. Actualiza la lista para abrir el plan vinculado.",
+          );
+        const { data: registered, error: registrationError } = await client
+          .from("document_source_uploads")
+          .select("status,analysis_started_at")
+          .eq("storage_path", upload.storage_path)
+          .single();
+        if (registrationError) throw registrationError;
+        setExisting(undefined);
+        setLink("");
+        setCandidate("");
+        form.current?.reset();
+        await analyze(
+          { ...upload, ...registered, document_id: documentId },
+          plan,
+          file,
+        );
+      },
+      "La carga se interrumpió. Puedes continuar desde la lista de documentos.",
+    );
   }
 
-  async function analyzeFile(file: UploadSummary, document: DocumentOption) {
-    setProcessingPath(file.path);
-    try {
-      const { error: processingError } = await client
-        .from("document_source_uploads")
-        .update({ status: "processing", error_message: null })
-        .eq("storage_path", file.path);
-      if (processingError) throw processingError;
-      const { data: blob, error: downloadError } = await client.storage
-        .from(sourceBucket)
-        .download(file.path);
-      if (downloadError || !blob) {
-        throw downloadError ?? new Error("download");
-      }
-      const sourceFile = new File([blob], file.name, {
-        type: file.contentType ?? blob.type ?? "application/pdf",
-      });
-      if (await matchesOfficialCopy(client, file.path, document.sourceUrl)) {
+  async function openReview(upload: SourceUpload, plan: SourceDocument) {
+    await run(
+      "Abriendo transcripción…",
+      async () => {
+        const { data, error } = await client
+          .from("document_source_uploads")
+          .select("ocr_pages,source_verification,processed_at")
+          .eq("storage_path", upload.storage_path)
+          .single();
+        if (error) throw error;
+        showReview({
+          upload,
+          plan,
+          pages: data.ocr_pages,
+          verification: data.source_verification,
+          revision: data.processed_at,
+        });
+      },
+      "No se pudo abrir la transcripción privada.",
+    );
+  }
+
+  async function checkSource(current: Review) {
+    await run(
+      "Comprobando el enlace del CNE…",
+      async () => {
+        const verification = await verifySource(
+          client,
+          await openSource(client, current.upload),
+          current.plan.cne_source_url,
+        );
         const { error } = await client
           .from("document_source_uploads")
-          .update({ status: "ready", processed_at: new Date().toISOString() })
-          .eq("storage_path", file.path);
+          .update({ source_verification: verification })
+          .eq("storage_path", current.upload.storage_path)
+          .eq("status", "review_required");
         if (error) throw error;
-        setSuccess("La copia coincide con el PDF oficial del CNE.");
-      } else {
-        await processOcr(client, sourceFile, file.path, document);
-        setSuccess("Transcripción disponible para revisión privada.");
-      }
-      refreshList();
-    } catch (error) {
-      console.error("VerificaEC: fallo al analizar el archivo", error);
-      const detail =
-        error instanceof Error && error.message
-          ? error.message.slice(0, 240)
-          : typeof error === "object" && error !== null
-            ? JSON.stringify(error).slice(0, 240)
-            : String(error ?? "error desconocido");
-      await client
-        .from("document_source_uploads")
-        .update({
-          status: "failed",
-          error_message: `El análisis automático no pudo completar el archivo: ${detail}`,
-        })
-        .eq("storage_path", file.path);
-      setError(
-        "El análisis automático no pudo completar el archivo. Revisa el PDF y vuelve a intentarlo.",
-      );
-      refreshList();
-    } finally {
-      setProcessingPath("");
-    }
+        setReview({ ...current, verification });
+      },
+      "No se pudo comprobar el enlace oficial.",
+    );
   }
 
+  async function publish(current: Review) {
+    await run(
+      "Preparando páginas para el chat…",
+      async () => {
+        let processedAt = current.revision;
+        if (Object.keys(edits).length) {
+          const pages = current.pages.map((page) =>
+            Object.hasOwn(edits, page.page)
+              ? { ...page, text: mergeSourceText(edits[page.page], []) }
+              : page,
+          );
+          if (
+            pages.some(
+              ({ page, text }) => selectedPages.includes(page) && !text,
+            )
+          )
+            throw new Error(
+              "Las páginas seleccionadas deben conservar texto programático.",
+            );
+          const next = new Date().toISOString();
+          let save = client
+            .from("document_source_uploads")
+            .update({ ocr_pages: pages, processed_at: next })
+            .eq("storage_path", current.upload.storage_path)
+            .eq("status", "review_required");
+          save = processedAt
+            ? save.eq("processed_at", processedAt)
+            : save.is("processed_at", null);
+          const { data, error } = await save.select("id").maybeSingle();
+          if (error || !data)
+            throw new Error(
+              "La transcripción cambió. Ábrela otra vez para continuar.",
+            );
+          processedAt = next;
+          setReview({ ...current, pages, revision: next });
+          setEdits({});
+        }
+        const result = await publishSource(
+          client,
+          current.upload.storage_path,
+          selectedPages,
+          processedAt,
+          (count) => setProgress(`Indexando ${count} fragmentos…`),
+        );
+        showReview(undefined);
+        onPublish();
+        setNotice(
+          `${current.plan.title} está disponible en el chat con ${result.pages.length} ${result.pages.length === 1 ? "página cotejada" : "páginas cotejadas"}.` +
+            (result.semantic
+              ? ""
+              : " Parte del contenido se recupera mediante búsqueda por palabras."),
+        );
+      },
+      "No se pudieron publicar las páginas. La revisión sigue guardada.",
+    );
+  }
+
+  const waiting = !!progress;
   return (
     <>
       <section className="admin-card" aria-labelledby="admin-upload-title">
-        <h2 id="admin-upload-title">Subir un archivo fuente</h2>
+        <h2 id="admin-upload-title">Importar un plan del CNE</h2>
         <p>
-          El archivo se guarda en privado. La aplicación identifica el plan,
-          extrae texto y analiza las páginas escaneadas o con imágenes para que
-          el chat pueda consultarlo. Si no identifica el plan por el nombre,
-          podrás elegirlo manualmente.
+          Sube el PDF o impórtalo desde el CNE. El análisis lee el texto digital
+          y aplica OCR a las partes escaneadas.
         </p>
-        <button
-          type="button"
-          className="admin-dropzone"
-          disabled={busy}
-          onClick={() => input.current?.click()}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
+        <form
+          ref={form}
+          className="admin-import-form"
+          onSubmit={(event) => {
             event.preventDefault();
-            select(event.dataTransfer.files);
+            void submit(new FormData(event.currentTarget));
           }}
         >
-          <span className="admin-emblem">
-            <Icon name="add" size={23} />
-          </span>
-          <strong>Selecciona un archivo o arrástralo aquí</strong>
-          <small>PDF, DOC, DOCX, TXT, JPG, PNG o WebP · Hasta 50 MB</small>
-        </button>
-        <input
-          ref={input}
-          hidden
-          type="file"
-          accept={sourceFileAccept}
-          disabled={busy}
-          onChange={(event) => {
-            select(event.currentTarget.files);
-            event.currentTarget.value = "";
-          }}
-        />
-        {selection && (
-          <div className="admin-selection">
-            <span>
-              <Icon name="plan" /> {selection.file.name}
-            </span>
-            <div>
+          <fieldset disabled={waiting}>
+            <label className="admin-field">
+              <span>Enlace oficial del PDF</span>
+              <input
+                type="url"
+                required
+                value={link}
+                onChange={(event) => setLink(event.target.value)}
+                placeholder="https://backend-apps.cne.gob.ec/…/PlanTrabajo/…"
+                aria-describedby="admin-source-help"
+              />
+            </label>
+            <small id="admin-source-help">
+              Copia el enlace que abre el PDF en el portal del CNE.
+            </small>
+            {matchingPlan ? (
+              <p className="admin-linked-plan">{matchingPlan.title}</p>
+            ) : officialUrl && catalog ? (
+              <>
+                <label className="admin-field">
+                  <span>Candidatura</span>
+                  <select
+                    required
+                    value={candidate}
+                    onChange={(event) => setCandidate(event.target.value)}
+                  >
+                    <option value="">Selecciona una candidatura</option>
+                    {catalog.candidates.map(({ id, name, office }) => (
+                      <option key={id} value={id}>
+                        {name} · {office}
+                      </option>
+                    ))}
+                    <option value="new">Registrar una candidatura nueva</option>
+                  </select>
+                </label>
+                {candidate === "new" && (
+                  <div className="admin-candidate-fields">
+                    <label className="admin-field">
+                      <span>Nombre de la candidatura</span>
+                      <input
+                        name="candidateName"
+                        required
+                        minLength={2}
+                        maxLength={160}
+                      />
+                    </label>
+                    <label className="admin-field">
+                      <span>Cargo</span>
+                      <input
+                        name="office"
+                        required
+                        minLength={2}
+                        maxLength={140}
+                      />
+                    </label>
+                    <label className="admin-field">
+                      <span>Elección</span>
+                      <select
+                        name="election"
+                        required
+                        defaultValue={catalog.elections[0]?.id ?? ""}
+                      >
+                        <option value="">Selecciona la elección</option>
+                        {catalog.elections.map(({ id, name }) => (
+                          <option key={id} value={id}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="admin-field">
+                      <span>Jurisdicción</span>
+                      <select name="jurisdiction" required defaultValue="">
+                        <option value="">Selecciona la jurisdicción</option>
+                        {catalog.jurisdictions.map(({ id, name }) => (
+                          <option key={id} value={id}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="admin-field">
+                      <span>Organización política (opcional)</span>
+                      <input name="organization" maxLength={160} />
+                    </label>
+                  </div>
+                )}
+                <label className="admin-field">
+                  <span>Título del documento</span>
+                  <input name="title" required minLength={3} maxLength={220} />
+                </label>
+              </>
+            ) : null}
+            {selection || existing ? (
+              <div className="admin-selection">
+                <span>
+                  <Icon name="plan" />
+                  {selection?.file.name ?? existing?.original_name}
+                </span>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    setSelection(undefined);
+                    setExisting(undefined);
+                  }}
+                >
+                  Quitar archivo
+                </button>
+              </div>
+            ) : (
               <button
                 type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={() => setSelection(undefined)}
+                className="admin-dropzone"
+                onClick={() => input.current?.click()}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  select(event.dataTransfer.files);
+                }}
               >
-                Quitar
+                <span className="admin-emblem">
+                  <Icon name="add" size={23} />
+                </span>
+                <strong>Seleccionar o arrastrar PDF</strong>
+                <small>Hasta 50 MB y 160 páginas</small>
               </button>
-              <button
-                type="button"
-                className="primary"
-                disabled={busy}
-                onClick={() => void upload()}
-              >
-                {busy ? "Subiendo…" : "Subir archivo"}
-              </button>
-            </div>
-          </div>
+            )}
+            <input
+              ref={input}
+              hidden
+              type="file"
+              accept=".pdf,application/pdf"
+              onChange={(event) => {
+                select(event.currentTarget.files);
+                event.currentTarget.value = "";
+              }}
+            />
+            <button
+              type="submit"
+              className="primary"
+              disabled={
+                !catalog || (officialUrl && !matchingPlan && !candidate)
+                  ? true
+                  : undefined
+              }
+            >
+              {selection || existing
+                ? "Analizar PDF"
+                : "Importar y analizar desde el CNE"}
+            </button>
+          </fieldset>
+        </form>
+        {progress && (
+          <p className="admin-progress" role="status">
+            {progress}
+          </p>
         )}
-        {busy && <p role="status">Enviando y registrando el archivo.</p>}
         {error && (
           <p className="admin-error" role="alert">
             {error}
           </p>
         )}
-        {success && (
+        {notice && (
           <p className="admin-success" role="status">
-            {success}
+            {notice}
           </p>
         )}
       </section>
+      {review && (
+        <section
+          className="admin-card"
+          aria-labelledby="admin-review-title"
+          aria-busy={waiting}
+        >
+          <h2 ref={reviewHeading} tabIndex={-1} id="admin-review-title">
+            Revisar páginas para el chat
+          </h2>
+          <p>
+            <strong>{review.plan.title}</strong>
+          </p>
+          <p>
+            <a
+              href={review.plan.cne_source_url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Abrir PDF oficial del CNE <Icon name="outward" size={14} />
+            </a>
+          </p>
+          <p>
+            {review.verification
+              ? verificationLabels[review.verification]
+              : "Comprueba el enlace oficial para continuar."}
+          </p>
+          {(!review.verification || review.verification === "unavailable") && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={waiting}
+              onClick={() => void checkSource(review)}
+            >
+              Comprobar enlace oficial
+            </button>
+          )}
+          <p>
+            {review.pages.length}{" "}
+            {review.pages.length === 1
+              ? "página analizada"
+              : "páginas analizadas"}
+            . Selecciona las páginas con propuestas que coincidan con el
+            original.
+          </p>
+          <fieldset className="admin-review-pages" disabled={waiting}>
+            {review.pages.map(({ page, text, method }) => (
+              <div key={page} className="admin-review-page">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={selectedPages.includes(page)}
+                    disabled={!text && !edits[page]?.trim()}
+                    onChange={(event) => {
+                      setConfirmed(false);
+                      setSelectedPages((pages) =>
+                        event.target.checked
+                          ? [...pages, page]
+                          : pages.filter((value) => value !== page),
+                      );
+                    }}
+                  />
+                  Publicar página {page}
+                </label>
+                <details>
+                  <summary>
+                    {method ? methods[method] : "Ver transcripción"}
+                  </summary>
+                  <textarea
+                    aria-label={`Transcripción de la página ${page}`}
+                    rows={6}
+                    value={edits[page] ?? text}
+                    onChange={(event) => {
+                      setConfirmed(false);
+                      setEdits((previous) => ({
+                        ...previous,
+                        [page]: event.target.value,
+                      }));
+                    }}
+                  />
+                </details>
+              </div>
+            ))}
+          </fieldset>
+          <label className="admin-review-confirm">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              disabled={waiting || !selectedPages.length}
+              onChange={(event) => setConfirmed(event.target.checked)}
+            />
+            Verifiqué las páginas con el original y confirmé que contienen
+            propuestas sin datos personales.
+          </label>
+          <div className="admin-review-actions">
+            <button
+              type="button"
+              className="primary"
+              disabled={
+                waiting ||
+                !confirmed ||
+                !review.verification ||
+                review.verification === "unavailable"
+              }
+              onClick={() => void publish(review)}
+            >
+              Publicar en el chat
+              {selectedPages.length ? ` (${selectedPages.length})` : ""}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={waiting}
+              onClick={() => showReview(undefined)}
+            >
+              Revisar más tarde
+            </button>
+          </div>
+          {waiting && <p role="status">{progress}</p>}
+          {error && (
+            <p className="admin-error" role="alert">
+              {error}
+            </p>
+          )}
+        </section>
+      )}
       <section className="admin-card" aria-labelledby="admin-recent-title">
         <div className="admin-section-head">
-          <h2 id="admin-recent-title">Archivos recibidos y su estado</h2>
+          <h2 id="admin-recent-title">Historial de importaciones</h2>
           <button
-            aria-label="Actualizar archivos"
             type="button"
             className="secondary"
-            onClick={refreshList}
-            disabled={list.status === "loading"}
+            disabled={waiting}
+            onClick={refresh}
           >
             <Icon name="retry" /> Actualizar
           </button>
         </div>
-        <p>
-          Los archivos que aparecen como «Procesado y listo» ya alimentan el
-          chat. Los estados pendientes o fallidos requieren revisar el archivo.
-        </p>
-        {list.status === "loading" && (
-          <p role="status">Consultando almacenamiento y vínculos…</p>
-        )}
-        {list.status === "error" && (
+        {loadError ? (
           <p role="alert">
-            No pudimos consultar los archivos. Pulsa Actualizar para intentarlo
-            de nuevo.
+            No se pudo cargar la lista. Pulsa Actualizar para reintentar.
           </p>
+        ) : !uploads ? (
+          <p role="status">Cargando documentos…</p>
+        ) : !uploads.length ? (
+          <p>Todavía no hay archivos importados desde el panel.</p>
+        ) : (
+          <ul className="admin-files">
+            {uploads.map((upload) => {
+              const plan = catalog?.documents.find(
+                (document) => document.id === upload.document_id,
+              );
+              const orphan =
+                !plan && ["uploaded", "not_registered"].includes(upload.status);
+              const retry =
+                ["linked", "ocr_pending", "failed"].includes(upload.status) ||
+                (upload.status === "ready" && !upload.published_pages) ||
+                (upload.status === "processing" &&
+                  (!upload.analysis_started_at ||
+                    Date.now() - Date.parse(upload.analysis_started_at) >=
+                      analysisLease));
+              return (
+                <li key={upload.storage_path} className="admin-upload-row">
+                  <div className="admin-upload-info">
+                    <span>
+                      <Icon name="plan" />
+                      {upload.original_name}
+                    </span>
+                    <small>{dates.format(new Date(upload.created_at))}</small>
+                    <strong
+                      className={`admin-file-status status-${upload.status}`}
+                    >
+                      {upload.status === "ready" && !upload.published_pages
+                        ? "Copia oficial cotejada"
+                        : statusLabels[upload.status]}
+                    </strong>
+                    {plan && <small>{plan.title}</small>}
+                    {upload.error_message && upload.status === "failed" && (
+                      <small>{upload.error_message}</small>
+                    )}
+                  </div>
+                  {orphan && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={waiting}
+                      onClick={() => {
+                        setSelection(undefined);
+                        setExisting(upload);
+                        form.current
+                          ?.querySelector<HTMLInputElement>("input[type=url]")
+                          ?.focus();
+                      }}
+                    >
+                      Vincular con el CNE
+                    </button>
+                  )}
+                  {plan && upload.status === "review_required" && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={waiting}
+                      onClick={() => void openReview(upload, plan)}
+                    >
+                      Revisar páginas
+                    </button>
+                  )}
+                  {plan && retry && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={waiting}
+                      onClick={() =>
+                        void run(
+                          "Abriendo archivo…",
+                          () => analyze(upload, plan),
+                          "No se pudo completar el análisis.",
+                        )
+                      }
+                    >
+                      {upload.status === "linked" ||
+                      upload.status === "ocr_pending" ||
+                      upload.status === "ready"
+                        ? "Analizar PDF"
+                        : "Reintentar análisis"}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         )}
-        {list.status === "ready" &&
-          (list.files.length ? (
-            <ul className="admin-files">
-              {list.files.map((file) => {
-                const canLink =
-                  file.status === "uploaded" ||
-                  file.status === "not_registered";
-                const linkedDocument = file.documentId
-                  ? documents.find(
-                      (document) => document.id === file.documentId,
-                    )
-                  : undefined;
-                const canAnalyze =
-                  !!linkedDocument &&
-                  ["linked", "ocr_pending", "failed"].includes(file.status);
-                return (
-                  <li key={file.path} className="admin-upload-row">
-                    <div className="admin-upload-info">
-                      <span>
-                        <Icon name="plan" /> {file.name}
-                      </span>
-                      <small>
-                        {dateFormat.format(new Date(file.uploadedAt))}
-                        {file.sizeBytes
-                          ? ` · ${formatSize(file.sizeBytes)}`
-                          : ""}
-                      </small>
-                      {file.uploadedBy === account.id && (
-                        <small>Subido por ti</small>
-                      )}
-                      <strong
-                        className={`admin-file-status status-${file.status}`}
-                      >
-                        {statusLabels[file.status]}
-                      </strong>
-                      {file.candidateName && (
-                        <small>
-                          Plan vinculado: {file.candidateName}
-                          {file.documentTitle ? ` · ${file.documentTitle}` : ""}
-                        </small>
-                      )}
-                    </div>
-                    {canLink && (
-                      <div className="admin-link-control">
-                        <label>
-                          <span className="sr-only">Plan de {file.name}</span>
-                          <select
-                            value={targets[file.path] ?? ""}
-                            onChange={(event) =>
-                              setTargets((current) => ({
-                                ...current,
-                                [file.path]: event.target.value,
-                              }))
-                            }
-                          >
-                            <option value="">Vincular con un plan…</option>
-                            {documents.map((document) => (
-                              <option key={document.id} value={document.id}>
-                                {document.candidateName} · {document.office}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <button
-                          type="button"
-                          className="secondary"
-                          disabled={
-                            !targets[file.path] || linkingPath === file.path
-                          }
-                          onClick={() => void linkFile(file)}
-                        >
-                          {linkingPath === file.path
-                            ? "Guardando…"
-                            : "Vincular"}
-                        </button>
-                      </div>
-                    )}
-                    {file.status === "review_required" && (
-                      <div>
-                        <button
-                          type="button"
-                          className="secondary"
-                          aria-expanded={transcript?.path === file.path}
-                          onClick={() => void showTranscript(file.path)}
-                        >
-                          {transcript?.path === file.path
-                            ? "Ocultar transcripción"
-                            : "Ver transcripción"}
-                        </button>
-                        {transcript?.path === file.path &&
-                          transcript.pages.map(({ page, text }) => (
-                            <details key={page}>
-                              <summary>Página {page}</summary>
-                              <p>{text}</p>
-                            </details>
-                          ))}
-                      </div>
-                    )}
-                    {canAnalyze && (
-                      <button
-                        type="button"
-                        className="secondary"
-                        disabled={processingPath === file.path}
-                        onClick={() => void analyzeFile(file, linkedDocument)}
-                      >
-                        {processingPath === file.path
-                          ? "Analizando…"
-                          : "Analizar ahora"}
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p>Todavía no hay archivos subidos desde el panel.</p>
-          ))}
       </section>
     </>
   );

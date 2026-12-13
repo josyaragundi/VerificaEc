@@ -9,7 +9,13 @@ type CatalogState =
   | { status: "loading" | "error" }
   | { status: "ready"; candidates: ElectoralCandidate[] };
 
-export function AdminCatalog({ account }: { account: Account }) {
+export function AdminCatalog({
+  account,
+  revision,
+}: {
+  account: Account;
+  revision: number;
+}) {
   const [catalog, setCatalog] = useState<CatalogState>({ status: "loading" });
   const [query, setQuery] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -27,7 +33,7 @@ export function AdminCatalog({ account }: { account: Account }) {
         if (!controller.signal.aborted) setCatalog({ status: "error" });
       });
     return () => controller.abort();
-  }, [refresh]);
+  }, [refresh, revision]);
 
   const candidates = catalog.status === "ready" ? catalog.candidates : [];
   const total = coverage(candidates).plans;
@@ -139,9 +145,7 @@ export function AdminCatalog({ account }: { account: Account }) {
                         }
                       >
                         <Icon name="trash" size={15} />
-                        {removing === plan.sourceUrl
-                          ? "Retirando…"
-                          : "Retirar"}
+                        {removing === plan.sourceUrl ? "Retirando…" : "Retirar"}
                       </button>
                     </li>
                   )),
