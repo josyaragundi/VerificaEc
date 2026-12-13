@@ -20,6 +20,7 @@ export function createRetrieval(
   projectUrl: string,
   publicKey: string,
   deadline?: AbortSignal,
+  embed?: (question: string) => Promise<unknown>,
 ) {
   async function rpc<Row>(name: string, args: object): Promise<Row[]> {
     const timeout = AbortSignal.timeout(7000);
@@ -50,7 +51,20 @@ export function createRetrieval(
         p_question: question,
         p_candidate: candidateId ?? null,
       });
-      return rows.map(passageFromRow);
+      if (rows.length || !embed) return rows.map(passageFromRow);
+      try {
+        const response = (await embed(question)) as { data?: number[][] };
+        const vector = response.data?.[0];
+        if (!vector || vector.length !== 1024 || !vector.every(Number.isFinite))
+          return [];
+        const nearby = await rpc<PassageRow>("search_electoral_semantic", {
+          p_embedding: JSON.stringify(vector),
+          p_candidate: candidateId ?? null,
+        });
+        return nearby.map(passageFromRow);
+      } catch {
+        return [];
+      }
     },
     async findQuote(
       quote: string,

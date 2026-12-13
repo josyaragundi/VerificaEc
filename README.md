@@ -88,6 +88,21 @@ Para los planes marcados `reviewed_ocr`, `python -m python.ocr` genera líneas c
 
 ## Verificador semántico
 
+La recuperación documental combina PostgreSQL en español con una alternativa semántica BGE-M3 cuando no hay coincidencias textuales. Si añades planes a la base, exporta a JSON el resultado de esta consulta para generar los vectores que falten.
+
+```sql
+select ch.id, ch.content
+from public.document_chunks ch
+join public.document_pages p on p.id = ch.document_page_id
+join public.documents d on d.id = p.document_id
+where d.consultation_enabled
+  and d.processing_status = 'ready'
+  and ch.embedding is null
+order by ch.id;
+```
+
+Con `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` en el entorno, ejecuta `python -m python.ingestion.embed --input data/cne/sin-vectores.json --output data/cne/vectores`. El comando crea lotes SQL pequeños. Aplícalos al mismo proyecto Supabase siguiendo el flujo de carga de planes.
+
 En **Contrastar afirmación**, escribe una sola afirmación de al menos tres palabras. El buscador recupera evidencia y el navegador ejecuta mDeBERTa con ONNX Runtime Web. Se descargan unos 142 MB la primera vez que hay pasajes para evaluar. La búsqueda por tema y el cotejo literal funcionan sin descargar el modelo. El dictamen experimental se refiere a cada fragmento, con un enlace al PDF del CNE para revisar el contexto.
 
 Por ejemplo, elige María Isabel Zambrano Álvarez y escribe «Se propone un programa de arborización urbana con metas anuales». Revisa el fragmento y la página 14 del plan. El catálogo abarca 23 planes, 349 páginas seleccionadas y 1.136 fragmentos.

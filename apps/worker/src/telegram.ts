@@ -1,10 +1,10 @@
 import { consultElectoralPlans } from "@verifica-ec/rag-engine";
-import { createRetrieval } from "@verifica-ec/retrieval";
 import type { ChatReply, EvidencePassage } from "@verifica-ec/shared";
 import { unwrapQuote, verifyLiteralQuote } from "@verifica-ec/verification";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { answerQuestion } from "./chat.ts";
+import { createWorkerRetrieval } from "./retrieval.ts";
 
 export type TelegramBindings = Partial<
   Pick<ReviewEnv, "AI" | "CHAT_LIMIT" | "TELEGRAM_CONTEXT">
@@ -200,9 +200,10 @@ telegram.post(
 
       const { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } = c.env;
       if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return reply(unavailable);
-      const retrieval = createRetrieval(
+      const retrieval = createWorkerRetrieval(
         SUPABASE_URL,
         SUPABASE_PUBLISHABLE_KEY,
+        c.env.AI,
         AbortSignal.timeout(8000),
       );
       let answer: TelegramAnswer;

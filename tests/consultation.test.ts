@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import app from "../apps/worker/src/index.ts";
+import { createRetrieval } from "../packages/retrieval/src/index.ts";
 
 test("la consulta cita el PDF oficial y descarta enlaces de otra procedencia", async (context) => {
   const env = {
@@ -65,4 +66,36 @@ test("el OCR de archivos privados requiere sesión", async () => {
     body: "{}",
   });
   assert.equal(response.status, 401);
+});
+
+test("usa los vectores cuando no hay coincidencias textuales y conserva el filtro", async (context) => {
+  const candidate = "8d9a4316-8a29-4d18-a940-d0622d1ba1e7";
+  const vector = Array<number>(1024).fill(0.1);
+  let queries = 0;
+  context.mock.method(
+    globalThis,
+    "fetch",
+    async (url: URL, init: RequestInit) => {
+      queries++;
+      const body = JSON.parse(String(init.body)) as Record<string, string>;
+      assert.equal(body.p_candidate, candidate);
+      if (url.pathname.endsWith("search_electoral_evidence"))
+        return Response.json([]);
+      assert.ok(url.pathname.endsWith("search_electoral_semantic"));
+      assert.deepEqual(JSON.parse(body.p_embedding), vector);
+      return Response.json([
+        { document_id: "doc", source_url: "pdf", page: 3 },
+      ]);
+    },
+  );
+  const retrieval = createRetrieval(
+    "https://test.invalid",
+    "test-key",
+    undefined,
+    async () => ({ data: [vector] }),
+  );
+  const result = await retrieval.search("rediseño de vías", candidate);
+  assert.equal(queries, 2);
+  assert.equal(result[0].documentId, "doc");
+  assert.equal(result[0].page, 3);
 });

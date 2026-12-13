@@ -1,5 +1,4 @@
 import { consultElectoralPlans } from "@verifica-ec/rag-engine";
-import { createRetrieval } from "@verifica-ec/retrieval";
 import type { HealthResponse } from "@verifica-ec/shared";
 import {
   unwrapQuote,
@@ -10,6 +9,7 @@ import {
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { answerQuestion } from "./chat.ts";
+import { createWorkerRetrieval } from "./retrieval.ts";
 import { telegram, type TelegramBindings } from "./telegram.ts";
 
 type Bindings = TelegramBindings & Partial<Pick<ReviewEnv, "AI">>;
@@ -216,9 +216,10 @@ app.post(
             429,
           );
       }
-      const retrieval = createRetrieval(
+      const retrieval = createWorkerRetrieval(
         c.env.SUPABASE_URL,
         c.env.SUPABASE_PUBLISHABLE_KEY,
+        c.env.AI,
       );
       return c.json(
         await answerQuestion(
@@ -250,7 +251,7 @@ app.get("/api/catalog", async (context) => {
     );
   }
 
-  const retrieval = createRetrieval(
+  const retrieval = createWorkerRetrieval(
     bindings.SUPABASE_URL,
     bindings.SUPABASE_PUBLISHABLE_KEY,
   );
@@ -312,9 +313,10 @@ app.post(
       );
     }
 
-    const retrieval = createRetrieval(
+    const retrieval = createWorkerRetrieval(
       bindings.SUPABASE_URL,
       bindings.SUPABASE_PUBLISHABLE_KEY,
+      bindings.AI,
     );
     try {
       if (bindings.CHAT_LIMIT) {

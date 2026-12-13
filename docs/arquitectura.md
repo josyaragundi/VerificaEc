@@ -24,7 +24,7 @@ El endpoint limita la longitud de entrada a 350 caracteres, usa el límite de so
 
 ## Consulta y verificación
 
-- `packages/rag-engine` coordina la consulta extractiva. `packages/retrieval` usa búsqueda léxica de PostgreSQL en español y `packages/citations` construye el enlace a la página del plan oficial.
+- `packages/rag-engine` coordina la consulta extractiva. `packages/retrieval` usa búsqueda léxica de PostgreSQL en español y recurre a similitud semántica BGE-M3 con pgvector cuando la consulta textual queda sin coincidencias. `packages/citations` construye el enlace a la página del plan oficial. El cotejo literal conserva su propia búsqueda de frases.
 - `packages/verification` comprueba la procedencia y el número de página de cada fragmento. En el modo de cita literal comprueba también que el texto solicitado coincide con el fragmento recuperado. En paralelo, `python/inference` ejecuta un clasificador piloto para paráfrasis sobre un codificador XLM-RoBERTa congelado. Los resultados del piloto se registran como parte del experimento privado en Supabase.
 - `python/evaluation/retrieved.py` consulta el Worker con el texto de cada afirmación y la candidatura. Compara una referencia que acepta toda coincidencia con mDeBERTa ejecutado en CPU sobre el mismo pasaje.
 - El modo experimental **Contrastar afirmación** usa el mismo buscador de la web. `apps/web/src/lib/verifier.worker.ts` ejecuta el modelo en el navegador bajo demanda y verifica las huellas SHA-256 de los archivos. `semantic.ts` decide si el fragmento respalda, contradice o carece de evidencia suficiente para evaluar la afirmación. Si el análisis se cancela o falla, se conservan las citas y sus enlaces.
