@@ -86,6 +86,29 @@
   font-size: 1.125rem;
   font-weight: 680;
 }
+.admin-experiment {
+  border-top: 1px solid #dce7df;
+  margin-top: 16px;
+  padding-top: 14px;
+}
+.admin-experiment summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.admin-metrics {
+  overflow-x: auto;
+}
+.admin-metrics table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.admin-metrics :is(th, td) {
+  border-bottom: 1px solid #dce7df;
+  padding: 10px 6px;
+  text-align: left;
+}
 .admin-emblem {
   display: grid;
   place-items: center;

@@ -58,3 +58,11 @@ test("la API valida la entrada y anuncia cuando no hay una base configurada", as
   const unavailable = await app.request("/api/catalog");
   assert.equal(unavailable.status, 503);
 });
+
+test("el OCR de archivos privados requiere sesión", async () => {
+  const response = await app.request("/api/ocr", {
+    method: "POST",
+    body: "{}",
+  });
+  assert.equal(response.status, 401);
+});

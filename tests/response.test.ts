@@ -79,6 +79,16 @@ test("la pregunta sobre diferencias conserva los dos nombres y el tema inicial",
   assert.equal(plan.scope.topic, "transporte publico");
   assert.deepEqual(plan.scope.ids, ["id0", "id1"]);
 });
+
+test("una errata por transposición conserva el tema y el territorio", () => {
+  const result = planQuestion(
+    "¿Qué propone sobre tranpsorte público en Durán?",
+    catalog,
+  );
+  assert.ok("scope" in result);
+  assert.equal(result.scope.topic, "transporte publico");
+  assert.equal(result.scope.area, "Durán");
+});
 test("resuelve una errata en el nombre y conserva la candidatura en el seguimiento", () => {
   const candidates = [
     {

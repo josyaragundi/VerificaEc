@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { AccountDialog, useAccess } from "./components/Account";
 import { AdminCatalog } from "./components/AdminCatalog";
+import { AdminEvaluation } from "./components/AdminEvaluation";
 import { AdminUpload } from "./components/AdminUpload";
 import { Icon, Mark } from "./components/Icons";
 import "./index.css";
@@ -47,6 +48,7 @@ function Admin() {
                 <AdminUpload key={account.id} account={account} />
               </div>
             </div>
+            <AdminEvaluation key={account.id} account={account} />
           </>
         ) : (
           <section className="admin-card admin-gate">

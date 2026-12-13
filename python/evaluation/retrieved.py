@@ -3,6 +3,7 @@
 from argparse import ArgumentParser
 import json
 from pathlib import Path
+from time import sleep
 from urllib.request import Request, urlopen
 
 from python.dataset import Sample, build_dataset, normalized
@@ -22,13 +23,15 @@ def request_json(path: str, body: dict | None = None):
         return json.load(response)
 
 
-def retrieve(samples: list[Sample], manifest: Path) -> list[dict | None]:
+def retrieve(samples: list[Sample], manifest: Path, interval: float = 4.5) -> list[dict | None]:
     """Solo la afirmación y el filtro de candidatura entran en la búsqueda."""
     catalog = request_json("/api/catalog")
     ids = {(row["name"], row["office"], row["jurisdiction"]): row["id"] for row in catalog}
     plans = {plan["url"]: plan for plan in json.loads(manifest.read_bytes())}
     results = []
-    for sample in samples:
+    for index, sample in enumerate(samples):
+        if index:
+            sleep(interval)
         plan = plans[sample.source_url]
         key = (plan["name"], plan["office"], plan.get("jurisdiction", "Guayas"))
         response = request_json("/api/consult", {
@@ -84,10 +87,11 @@ def evaluate_retrieval(samples: list[Sample], passages: list[dict | None], model
 def main() -> None:
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--data-dir", type=Path, default=Path("data"))
     args = parser.parse_args()
-    root = Path("data/verifier")
+    root = args.data_dir / "verifier"
     manifest = Path("python/ingestion/planes_2027.json")
-    pdf_dir = Path("data/cne")
+    pdf_dir = args.data_dir / "cne"
     prior = build_dataset(root / "pilot_annotations.json", manifest, pdf_dir)
     previous = build_dataset(root / "benchmark-v2-annotations.json", manifest, pdf_dir, ("test",))
     samples = build_dataset(root / "benchmark-v3-annotations.json", manifest, pdf_dir, ("test",))
