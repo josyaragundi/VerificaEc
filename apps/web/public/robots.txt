@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://verificaec-guayas.edge-rag.workers.dev/sitemap.xml

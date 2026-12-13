@@ -1,0 +1,223 @@
+[
+  {
+    "name": "Aníbal Borbúa Espinel",
+    "district": "EC-G",
+    "office": "Prefectura",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/1522/4707",
+    "bytes": 1256390,
+    "pages": [9, 21]
+  },
+  {
+    "name": "Juan Carlos González Alcívar",
+    "district": "EC-G",
+    "office": "Prefectura",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/10035/4969",
+    "bytes": 1660088,
+    "pages": [12, 34]
+  },
+  {
+    "name": "Andrés Guschmer Tamariz",
+    "district": "EC-G",
+    "office": "Prefectura",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/7464/2534",
+    "bytes": 661750,
+    "pages": [10, 24]
+  },
+  {
+    "name": "César Antonio Pérez Roca",
+    "district": "EC-G",
+    "office": "Prefectura",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/11290/3546",
+    "bytes": 1248778,
+    "pages": [13, 24]
+  },
+  {
+    "name": "Mónica Luzárraga Salazar",
+    "district": "EC-G-GYE",
+    "jurisdiction": "Guayaquil",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/10898/1545",
+    "bytes": 3257107,
+    "pages": [64, 107]
+  },
+  {
+    "name": "Andrés Roche Pesantes",
+    "district": "EC-G-GYE",
+    "jurisdiction": "Guayaquil",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/8306/4678",
+    "bytes": 1655607,
+    "pages": [36, 63]
+  },
+  {
+    "name": "Rodrigo Aparicio Arce",
+    "district": "EC-G-DUR",
+    "jurisdiction": "Durán",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/6400/8313",
+    "bytes": 878107,
+    "pages": [35, 54]
+  },
+  {
+    "name": "Alex León Rodríguez",
+    "district": "EC-G-DUR",
+    "jurisdiction": "Durán",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/9339/2290",
+    "bytes": 848350,
+    "pages": [12, 48]
+  },
+  {
+    "name": "Cynthia Viteri Jiménez",
+    "district": "EC-G-GYE",
+    "jurisdiction": "Guayaquil",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/7189/2488",
+    "bytes": 954692,
+    "pages": [18, 26]
+  },
+  {
+    "name": "Fiorella Icaza Saman",
+    "district": "EC-G-GYE",
+    "jurisdiction": "Guayaquil",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/5658/4482",
+    "bytes": 2159251,
+    "pages": [39, 65]
+  },
+  {
+    "name": "Luis Fernando Samaniego Zúñiga",
+    "district": "EC-G-DUR",
+    "jurisdiction": "Durán",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/5435/7994",
+    "bytes": 1259913,
+    "pages": [29, 38]
+  },
+  {
+    "name": "Geraldine Weber Moreno",
+    "district": "EC-G",
+    "office": "Prefectura",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/11168/3724",
+    "bytes": 975394,
+    "pages": [12, 20],
+    "reviewed_ocr": true,
+    "sha256": "776ef05c8fdc981c38ca8a3d3fa2a3915f3adbb19fa83a55a8163f32a823ce75"
+  },
+  {
+    "name": "Pedro Arturo Medina Urresta",
+    "district": "EC-G-GYE",
+    "jurisdiction": "Guayaquil",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/12104/8579",
+    "bytes": 3192436,
+    "pages": [9, 16],
+    "reviewed_ocr": true,
+    "sha256": "fd3e4abf37a10c2833d7836de9df0a4c94ce338cf3e58f4392d7dc2c7be524de"
+  },
+  {
+    "name": "Pablo Israel Ayala Calle",
+    "district": "EC-G-DUR",
+    "jurisdiction": "Durán",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/11974/6596",
+    "bytes": 3972098,
+    "pages": [40, 45],
+    "reviewed_ocr": true,
+    "sha256": "7d18d5475ac413147a75149b7f65d7cec25ea589c0210e3d29add9521a188a77"
+  },
+  {
+    "name": "Eugenia Sofía Espín Reyes",
+    "district": "EC-G",
+    "office": "Prefectura",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/5442/5447",
+    "bytes": 1836245,
+    "pages": [44, 72],
+    "sha256": "c92648cc2ac80e24345a727385d059598cda8f3aad4e64d96cee7cc69cb96084"
+  },
+  {
+    "name": "Susana Rita Santistevan Marzo",
+    "district": "EC-G-GYE",
+    "jurisdiction": "Guayaquil",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/10698/3823",
+    "bytes": 981203,
+    "pages": [17, 42],
+    "sha256": "7592ad02afbef1f07fb16849074c4be8a7795ccb5d351055eba1e26a2b1cf00f"
+  },
+  {
+    "name": "José Antonio Orbe Baldeón",
+    "district": "EC-G",
+    "office": "Prefectura",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/583/9965",
+    "bytes": 2687704,
+    "pages": [16, 22],
+    "reviewed_ocr": true,
+    "sha256": "bc9ce0a61e4c2d47de1037dd56362e53b7061247fb3749e044d0cccc9ae4a06d"
+  },
+  {
+    "name": "Héctor Rolando Cali Macías",
+    "district": "EC-G",
+    "office": "Prefectura",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/12128/11073",
+    "bytes": 1867929,
+    "pages": [6, 11],
+    "reviewed_ocr": true,
+    "sha256": "92f56e61400209c3fe1dd340facc883528996c5bf770b25b1b8ca2cde3531c23"
+  },
+  {
+    "name": "Antonio José García Reyes",
+    "district": "EC-G-GYE",
+    "jurisdiction": "Guayaquil",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/1530/11183",
+    "bytes": 3840948,
+    "pages": [14, 31],
+    "reviewed_ocr": true,
+    "sha256": "925025d09741b1c86ec5b7658d7b68840c36f10788997004a6352d9bd0ff8adf"
+  },
+  {
+    "name": "Héctor Luis Baldeón Morales",
+    "district": "EC-G-GYE",
+    "jurisdiction": "Guayaquil",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/2954/1306",
+    "bytes": 2505442,
+    "pages": [20, 24],
+    "reviewed_ocr": true,
+    "sha256": "4af1b619a5e3cd702f00edd63a5bf594778ad361bba89edb7b30d9ea43e9689d"
+  },
+  {
+    "name": "Leonardo José Garrido Muyulema",
+    "district": "EC-G-DUR",
+    "jurisdiction": "Durán",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/9349/6562",
+    "bytes": 3999323,
+    "pages": [6, 10],
+    "reviewed_ocr": true,
+    "sha256": "7988b6668a731298faf69cff2e61784191a70acd57153103ba0534871032bb7e"
+  },
+  {
+    "name": "Domitila Monserrate Granja Alcívar",
+    "district": "EC-G-DUR",
+    "jurisdiction": "Durán",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/3488/6969",
+    "bytes": 2777448,
+    "pages": [7, 13],
+    "reviewed_ocr": true,
+    "sha256": "eb91c40a8b6c453ba0f652795cf75e992ccf06d75165589ef40cc02acfa6ae46"
+  },
+  {
+    "name": "María Isabel Zambrano Álvarez",
+    "district": "EC-G-DUR",
+    "jurisdiction": "Durán",
+    "office": "Alcaldía",
+    "url": "https://backend-apps.cne.gob.ec/vi/api/Catalogos/PlanTrabajo/140/10553/8137",
+    "bytes": 1522821,
+    "pages": [9, 14],
+    "reviewed_ocr": true,
+    "sha256": "c8cd88fc29d67c8493fdeadac4ebca8250a5dbaa17e3c05986bfa98bc82d7868"
+  }
+]

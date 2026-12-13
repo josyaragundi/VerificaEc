@@ -1,0 +1,98 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { AccountDialog, useAccess } from "./components/Account";
+import { AdminCatalog } from "./components/AdminCatalog";
+import { AdminUpload } from "./components/AdminUpload";
+import { Icon, Mark } from "./components/Icons";
+import "./index.css";
+import "./workspace.css";
+import "./admin.css";
+
+function Admin() {
+  const access = useAccess();
+  const { account, authReady, failed } = access;
+  return (
+    <div className="admin-shell">
+      <header className="admin-bar">
+        <div className="admin-brand">
+          <Mark />
+          <div>
+            <strong>VerificaEC</strong>
+            <small>Administración</small>
+          </div>
+        </div>
+        <div className="admin-nav">
+          <a href="/">
+            Sitio público <Icon name="outward" size={15} />
+          </a>
+          {account?.isAdmin && (
+            <button type="button" onClick={() => access.show()}>
+              <Icon name="profile" /> {account.name || "Mi cuenta"}
+            </button>
+          )}
+        </div>
+      </header>
+      <main className="admin-content">
+        {authReady && !failed && account?.isAdmin ? (
+          <>
+            <header className="admin-heading">
+              <h1>Documentos fuente</h1>
+              <p>
+                Consulta los planes publicados y recibe archivos para revisión.
+              </p>
+            </header>
+            <div className="admin-grid">
+              <AdminCatalog account={account} />
+              <div>
+                <AdminUpload key={account.id} account={account} />
+              </div>
+            </div>
+          </>
+        ) : (
+          <section className="admin-card admin-gate">
+            <div className="admin-emblem">
+              <Icon name="lock" size={23} />
+            </div>
+            <h1>Administración</h1>
+            {!authReady ? (
+              <p role="status">Verificando tu sesión…</p>
+            ) : failed ? (
+              <>
+                <p role="status">
+                  No pudimos comprobar la sesión. Vuelve a intentarlo.
+                </p>
+                <button className="primary" onClick={access.retry}>
+                  Reintentar
+                </button>
+              </>
+            ) : account ? (
+              <>
+                <p>Esta cuenta no tiene permisos para gestionar documentos.</p>
+                <button className="primary" onClick={() => access.show()}>
+                  Gestionar mi cuenta
+                </button>
+              </>
+            ) : (
+              <>
+                <p>
+                  Inicia sesión con tu cuenta administradora para gestionar
+                  documentos.
+                </p>
+                <button className="primary" onClick={() => access.show()}>
+                  Iniciar sesión
+                </button>
+              </>
+            )}
+          </section>
+        )}
+      </main>
+      {access.open && <AccountDialog access={access} administration />}
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <Admin />
+  </StrictMode>,
+);

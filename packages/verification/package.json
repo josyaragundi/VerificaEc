@@ -1,0 +1,11 @@
+{
+  "name": "@verifica-ec/verification",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@verifica-ec/citations": "workspace:*",
+    "@verifica-ec/shared": "workspace:*"
+  }
+}

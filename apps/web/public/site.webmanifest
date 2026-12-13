@@ -1,0 +1,17 @@
+{
+  "name": "VerificaEC",
+  "short_name": "VerificaEC",
+  "lang": "es-EC",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fafbf8",
+  "theme_color": "#fafbf8",
+  "icons": [
+    {
+      "src": "/marca.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any maskable"
+    }
+  ]
+}

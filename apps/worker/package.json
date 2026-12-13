@@ -1,0 +1,22 @@
+{
+  "name": "@verifica-ec/worker",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "cross-env XDG_CONFIG_HOME=.wrangler/config WRANGLER_SEND_METRICS=false CLOUDFLARE_CF_FETCH_ENABLED=false wrangler dev --local",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@verifica-ec/rag-engine": "workspace:*",
+    "@verifica-ec/retrieval": "workspace:*",
+    "@verifica-ec/shared": "workspace:*",
+    "@verifica-ec/verification": "workspace:*",
+    "hono": "^4.11.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "cross-env": "^10.1.0",
+    "wrangler": "^4.170.0"
+  }
+}

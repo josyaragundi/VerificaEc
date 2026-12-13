@@ -1,0 +1,13 @@
+docling
+pymupdf
+sentence-transformers
+transformers
+torch
+ragas
+scikit-learn
+pytest
+rapidocr
+onnxruntime
+onnx
+
+# OCR opcional: instala paddleocr y un runtime PaddlePaddle compatible.

@@ -1,0 +1,10 @@
+.venv/
+.wrangler/
+apps/worker/src/review-env.d.ts
+dist/
+pnpm-lock.yaml
+datasets/
+data/
+apps/web/public/verifier/
+python/dataset/raw/
+python/dataset/processed/

@@ -1,0 +1,364 @@
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+.mode-choices {
+  display: flex;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 14px;
+  background: #edf2ed;
+  padding: 4px;
+  border-radius: 16px;
+}
+.mode-choices button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  white-space: nowrap;
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  font-weight: 520;
+  color: #48615a;
+}
+.mode-choices button svg {
+  margin-right: 7px;
+  flex: none;
+}
+.long-mode {
+  white-space: pre;
+}
+.mode-choices button[aria-pressed="true"] {
+  color: #075947;
+  font-weight: 630;
+  background: white;
+  box-shadow:
+    0 1px 3px #16352921,
+    0 0 0 1px #15393008;
+}
+.mode-choices button[aria-pressed="false"]:enabled:hover {
+  color: var(--accent);
+  background: #e1ece5;
+}
+.mode-choices button:disabled {
+  opacity: 0.7;
+}
+.chatting .mode-choices {
+  margin: 0 0 8px;
+}
+.chatting .mode-choices button {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.controls .picker-person {
+  max-width: calc(100% - 55px);
+  flex: 0 1 auto;
+}
+.controls .picker-person:has(+ .clear-person) {
+  max-width: calc(100% - 92px);
+}
+.clear-person {
+  border-radius: 50%;
+  padding: 8px;
+  color: #405f57;
+}
+.clear-person:hover {
+  background: #e4eee6;
+}
+.plan-library {
+  width: min(608px, 94vw);
+  height: min(715px, 90dvh);
+  padding: 25px 25px 10px;
+  overflow: hidden;
+}
+.plan-library .finder {
+  flex: none;
+  margin: 18px 0 14px;
+  background: #fafcf9;
+  padding: 10px 13px;
+  color: #57736a;
+}
+.plan-library .finder input {
+  min-width: 0;
+  color: var(--ink);
+}
+.area-filter,
+.match-count,
+.pdf-links,
+.plan-row strong,
+.guide-item,
+.guide-stats {
+  display: flex;
+  align-items: center;
+}
+.area-filter {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.area-filter button {
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 550;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  color: #47635b;
+}
+.area-filter button:hover {
+  background: #eff6f0;
+}
+.area-filter button[aria-pressed="true"] {
+  background: #0b6454;
+  border-color: #0b6454;
+  color: white;
+}
+.match-count {
+  justify-content: space-between;
+  min-height: 44px;
+  font-size: 13px;
+  color: #526d64;
+}
+.match-count .text-action {
+  padding: 7px 0;
+}
+.plan-library .catalog-list {
+  border-top: 1px solid var(--hairline);
+  flex: 1;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c3d6ca transparent;
+  padding-right: 6px;
+}
+.plan-library .plan-row {
+  padding: 0 5px 0 0;
+  gap: 10px;
+}
+.plan-row.chosen {
+  background: #eff8f2;
+}
+.plan-row button {
+  flex: 1;
+  padding: 14px 8px;
+  min-width: 0;
+}
+.plan-row button:focus-visible {
+  outline-offset: -3px;
+  border-radius: 9px;
+}
+.plan-row button:enabled:hover strong {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.plan-row strong {
+  font-weight: 620;
+  gap: 6px;
+  line-height: 1.35;
+}
+.plan-row strong svg {
+  flex: none;
+  color: var(--accent);
+}
+.plan-row span {
+  margin-top: 3px;
+}
+.plan-row span.included-pages {
+  font-size: 12px;
+  color: #526f66;
+  margin-top: 2px;
+}
+.pdf-links {
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+}
+.plan-row a.external {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #edf5f0;
+  white-space: nowrap;
+}
+.plan-row a.external:hover {
+  background: #dceee5;
+}
+.empty-list {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 28px 0;
+  color: var(--muted);
+}
+.empty-list strong {
+  margin-top: 9px;
+  color: var(--ink);
+}
+.empty-list p {
+  margin-top: 4px;
+}
+.guide-dialog {
+  width: min(496px, 94vw);
+}
+.guide-stats {
+  padding: 14px 0;
+  margin: 18px 0;
+  align-items: stretch;
+  border-block: 1px solid var(--hairline);
+}
+.guide-stats div {
+  flex: 1;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.guide-stats div + div {
+  border-left: 1px solid var(--hairline);
+}
+.guide-stats strong {
+  display: block;
+  font-size: 24px;
+  letter-spacing: -0.7px;
+  line-height: 1.3;
+  color: var(--accent);
+}
+.guide-item {
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.guide-item svg {
+  color: var(--accent);
+  flex: none;
+  margin-top: 2px;
+}
+.guide-item h3 {
+  font-weight: 640;
+  font-size: 15px;
+}
+.guide-item p {
+  margin-top: 3px;
+}
+.guide-dialog .guide-note {
+  margin-top: 0;
+  background: #f3f6ef;
+  border-radius: 12px;
+  padding: 12px 15px;
+  color: #355347;
+}
+.guide-dialog .external {
+  margin-top: 16px;
+}
+@media (max-width: 640px) {
+  .mode-choices,
+  .chatting .mode-choices {
+    margin: 0 auto 11px;
+    border-radius: 14px;
+    gap: 1px;
+  }
+  .mode-choices button,
+  .chatting .mode-choices button {
+    font-size: 12.5px;
+    padding: 8px 10px;
+  }
+  .mode-choices button svg {
+    margin-right: 4px;
+    width: 15px;
+  }
+  .long-mode {
+    display: none;
+  }
+  .plan-library {
+    padding: 19px 16px 6px;
+    max-width: calc(100vw - 24px);
+  }
+  .plan-library .finder {
+    margin: 12px 0;
+  }
+  .area-filter {
+    gap: 5px;
+  }
+  .area-filter button {
+    font-size: 12px;
+    padding: 7px 10px;
+  }
+  .plan-library .catalog-list {
+    padding-right: 0;
+  }
+  .plan-row button {
+    padding: 12px 4px;
+    font-size: 14px;
+  }
+  .plan-row a.external {
+    padding: 9px;
+  }
+  .plan-row span {
+    font-size: 12.5px;
+  }
+  .match-count,
+  .match-count .text-action {
+    font-size: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .mode-choices button svg {
+    display: none;
+  }
+  .mode-choices button,
+  .chatting .mode-choices button {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .area-filter button {
+    padding: 7px 9px;
+  }
+}
+@media (max-width: 360px) {
+  .account-dialog .dialog-title h2 {
+    font-size: 24px;
+  }
+  .plan-library {
+    padding-inline: 12px;
+  }
+  .plan-library .finder {
+    padding-inline: 9px;
+  }
+  .plan-library .finder input {
+    font-size: 14px;
+  }
+  .area-filter {
+    gap: 3px;
+  }
+  .mode-choices button,
+  .chatting .mode-choices button {
+    font-size: 11.5px;
+    padding-inline: 7px;
+  }
+  .area-filter button {
+    font-size: 11px;
+    padding-inline: 7px;
+  }
+}
+@media (max-height: 565px) {
+  .plan-library {
+    overflow: auto;
+    height: auto;
+  }
+  .plan-library .catalog-list {
+    min-height: 150px;
+    flex: none;
+    overflow: visible;
+  }
+  .plan-library > p {
+    display: none;
+  }
+  .mode-choices,
+  .chatting .mode-choices {
+    margin-bottom: 6px;
+  }
+  .mode-choices button,
+  .chatting .mode-choices button {
+    padding-block: 5px;
+  }
+}

@@ -1,0 +1,1 @@
+-- La base inicial arranca vacía. Aquí se podrán añadir fixtures sintéticos para desarrollo local.
