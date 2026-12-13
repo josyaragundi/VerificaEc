@@ -1,6 +1,6 @@
 # VerificaEC
 
-[Privacidad y datos](https://verificaec-guayas.edge-rag.workers.dev/privacidad.html) · [Vista pública](https://verificaec-guayas.edge-rag.workers.dev)
+[Privacidad y datos](https://verificaec-guayas.josyaragundip20.workers.dev/privacidad.html) · [Vista pública](https://verificaec-guayas.josyaragundip20.workers.dev)
 
 Chat documental sobre los planes electorales de Guayas. En **Preguntar** puedes escribir «¿Qué proponen para prevenir inundaciones?» y continuar con «¿Y en Durán?». También puedes preguntar «Compara a Cynthia Viteri y Andrés Roche sobre transporte público». Pulsa Enter para enviar o Mayús + Enter para saltar de línea.
 
@@ -38,7 +38,7 @@ pnpm dev
 
 El entorno `review` incluye un enlace a [Workers AI](https://developers.cloudflare.com/workers-ai/configuration/bindings/) para generar la respuesta con Llama 3.3 70B y un límite de 15 consultas de chat por minuto por dirección IP y ubicación de Cloudflare. La generación consume la [cuota de la cuenta](https://developers.cloudflare.com/workers-ai/platform/pricing/). Ante un error o una cuota agotada se muestran extractos de los planes. El Worker local no activa la IA remota. Una vez configurado el catálogo, permite probar el chat con esos extractos.
 
-El entorno `review` sirve la web y `/api` desde el mismo Worker, con el catálogo alojado en Supabase. La clave publicable se configura en Cloudflare mediante `wrangler secret put SUPABASE_PUBLISHABLE_KEY --env review` desde `apps/worker`. Ejecuta `pnpm deploy:review` en la raíz para actualizar la vista pública. [Vista pública](https://verificaec-guayas.edge-rag.workers.dev) · [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
+El entorno `review` sirve la web y `/api` desde el mismo Worker, con el catálogo alojado en Supabase. La clave publicable se configura en Cloudflare mediante `wrangler secret put SUPABASE_PUBLISHABLE_KEY --env review` desde `apps/worker`. Ejecuta `pnpm deploy:review` en la raíz para actualizar la vista pública. [Vista pública](https://verificaec-guayas.josyaragundip20.workers.dev) · [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
 
 ## Bot de Telegram
 

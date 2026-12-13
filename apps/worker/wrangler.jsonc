@@ -8,6 +8,7 @@
   "env": {
     "review": {
       "name": "verificaec-guayas",
+      "account_id": "7a5b4c0d45c6cb8e698ef34cc6f1cb6d",
       "workers_dev": true,
       "preview_urls": false,
       "ai": { "binding": "AI" },

@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$webhook = 'https://verificaec-guayas.edge-rag.workers.dev/api/telegram/webhook'
+$webhook = 'https://verificaec-guayas.josyaragundip20.workers.dev/api/telegram/webhook'
 $project = Join-Path $PSScriptRoot '../..'
 
 function Invoke-BotApi {
@@ -86,7 +86,7 @@ try {
     Push-Location -LiteralPath $project
     $previousAccount = $env:CLOUDFLARE_ACCOUNT_ID
     try {
-        $env:CLOUDFLARE_ACCOUNT_ID = '8becbdb3dde5e39f10e641cf378bd165'
+        $env:CLOUDFLARE_ACCOUNT_ID = '7a5b4c0d45c6cb8e698ef34cc6f1cb6d'
         # El proceso de Wrangler recibe solo la clave del webhook por stdin.
         $secret | pnpm --filter '@verifica-ec/worker' exec wrangler secret put TELEGRAM_WEBHOOK_SECRET --env review
         if ($LASTEXITCODE -ne 0) { throw 'Wrangler no pudo guardar el secreto en el Worker.' }

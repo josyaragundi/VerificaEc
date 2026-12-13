@@ -11,7 +11,7 @@ from python.evaluation import classification_metrics
 from python.evaluation.compare import fingerprint
 from python.inference import decide, score_multilingual_nli
 
-REVIEW = "https://verificaec-guayas.edge-rag.workers.dev"
+REVIEW = "https://verificaec-guayas.josyaragundip20.workers.dev"
 
 
 def request_json(path: str, body: dict | None = None):

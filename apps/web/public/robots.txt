@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://verificaec-guayas.edge-rag.workers.dev/sitemap.xml
+Sitemap: https://verificaec-guayas.josyaragundip20.workers.dev/sitemap.xml

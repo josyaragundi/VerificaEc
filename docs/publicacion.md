@@ -1,6 +1,6 @@
 # Publicación pública
 
-La [aplicación publicada](https://verificaec-guayas.edge-rag.workers.dev/) usa el Worker `verificaec-guayas` y el [proyecto Supabase VerificaEc](https://supabase.com/dashboard/project/akjgxiomxacjlarowjgx). El catálogo inicial contiene 23 planes del Consejo Nacional Electoral con 349 páginas programáticas y 1.136 fragmentos. Su lista de fuentes se versiona en `python/ingestion/planes_2027.json`.
+La [aplicación publicada](https://verificaec-guayas.josyaragundip20.workers.dev/) usa el Worker `verificaec-guayas` y el [proyecto Supabase VerificaEc](https://supabase.com/dashboard/project/akjgxiomxacjlarowjgx). El catálogo inicial contiene 23 planes del Consejo Nacional Electoral con 349 páginas programáticas y 1.136 fragmentos. Su lista de fuentes se versiona en `python/ingestion/planes_2027.json`.
 
 ## GitHub y Cloudflare Workers Builds
 
@@ -12,7 +12,7 @@ La compilación pública descarga el verificador desde el alojamiento de la revi
 
 ## Administración de documentos
 
-El panel está en [/admin](https://verificaec-guayas.edge-rag.workers.dev/admin). El usuario primero debe existir en Supabase Auth. Una persona con acceso al proyecto puede asignar `app_metadata.role = admin` a esa identidad. Los permisos se aplican tanto en las políticas de Supabase como en la API de OCR. La cuenta debe cerrar sesión y volver a iniciarla después del cambio.
+El panel está en [/admin](https://verificaec-guayas.josyaragundip20.workers.dev/admin). El usuario primero debe existir en Supabase Auth. Una persona con acceso al proyecto puede asignar `app_metadata.role = admin` a esa identidad. Los permisos se aplican tanto en las políticas de Supabase como en la API de OCR. El panel renueva la sesión al abrirse. Si el permiso acaba de cambiar, pulsa **Actualizar permisos**.
 
 Una copia idéntica al PDF oficial se valida por SHA-256. Las demás copias se analizan y permanecen disponibles para revisión privada. El chat utiliza como evidencia las páginas programáticas cotejadas del CNE.
 

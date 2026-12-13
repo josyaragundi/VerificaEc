@@ -57,7 +57,7 @@ async function configure(): Promise<AuthConfig> {
     recovery,
   };
 }
-export function useAccess() {
+export function useAccess(refreshRoleOnMount = false) {
   const [config, setConfig] = useState<AuthConfig>();
   const [account, setAccount] = useState<Account>();
   const [failed, setFailed] = useState(false);
@@ -71,7 +71,18 @@ export function useAccess() {
     let disposed = false;
     let stop: (() => void) | undefined;
     (init ??= configure())
-      .then((conf) => {
+      .then(async (conf) => {
+        if (disposed) return;
+        if (refreshRoleOnMount) {
+          const { data, error } = await conf.client.auth.getSession();
+          if (error) throw error;
+          if (disposed) return;
+          if (data.session) {
+            const { error: refreshError } =
+              await conf.client.auth.refreshSession();
+            if (refreshError) throw refreshError;
+          }
+        }
         if (disposed) return;
         setConfig(conf);
         if (conf.recovery || conf.callbackMessage) setOpen(true);
@@ -114,7 +125,7 @@ export function useAccess() {
       disposed = true;
       stop?.();
     };
-  }, [attempt]);
+  }, [attempt, refreshRoleOnMount]);
   return {
     config,
     account,

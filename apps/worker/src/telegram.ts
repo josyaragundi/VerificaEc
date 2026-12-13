@@ -29,7 +29,7 @@ type LinkButton = { text: string; url: string };
 
 const webButton = {
   text: "Abrir VerificaEC",
-  url: "https://verificaec-guayas.edge-rag.workers.dev/",
+  url: "https://verificaec-guayas.josyaragundip20.workers.dev/",
 };
 const help = [
   "VerificaEC consulta los planes electorales de Guayas con fuentes del CNE.",

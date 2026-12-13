@@ -10,7 +10,7 @@ import "./workspace.css";
 import "./admin.css";
 
 function Admin() {
-  const access = useAccess();
+  const access = useAccess(true);
   const { account, authReady, failed } = access;
   return (
     <div className="admin-shell">
@@ -70,7 +70,10 @@ function Admin() {
             ) : account ? (
               <>
                 <p>Esta cuenta no tiene permisos para gestionar documentos.</p>
-                <button className="primary" onClick={() => access.show()}>
+                <button className="primary" onClick={access.retry}>
+                  Actualizar permisos
+                </button>
+                <button className="secondary" onClick={() => access.show()}>
                   Gestionar mi cuenta
                 </button>
               </>
