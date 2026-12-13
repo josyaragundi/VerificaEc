@@ -1,3 +1,9 @@
+param(
+    [ValidatePattern('^@?[A-Za-z0-9_]{5,32}$')]
+    [string] $ExpectedBot,
+    [switch] $MigrateVerificaEC
+)
+
 $ErrorActionPreference = 'Stop'
 $webhook = 'https://verificaec-guayas.josyaragundip20.workers.dev/api/telegram/webhook'
 $project = Join-Path $PSScriptRoot '../..'
@@ -75,9 +81,19 @@ if ($token -cnotmatch '\A[0-9]{1,20}:[A-Za-z0-9_-]{20,100}\z') {
 
 try {
     $bot = Invoke-BotApi 'getMe'
+    if ($ExpectedBot -and $bot.username -ine $ExpectedBot.TrimStart('@')) {
+        throw "El token no corresponde a @$($ExpectedBot.TrimStart('@'))."
+    }
     $existing = Invoke-BotApi 'getWebhookInfo'
     if ($existing.url -and $existing.url -cne $webhook) {
-        throw 'Este bot ya tiene un webhook en otro servicio. Usa un bot nuevo para VerificaEC.'
+        $previousVerifica = @(
+            'https://verificaec.edge-rag.workers.dev/api/telegram/webhook'
+            'https://verificaec-guayas.edge-rag.workers.dev/api/telegram/webhook'
+        )
+        if (-not $ExpectedBot -or -not $MigrateVerificaEC -or $existing.url -cnotin $previousVerifica) {
+            throw 'El bot ya usa otro webhook. Solo se puede migrar un webhook anterior de VerificaEC con el usuario del bot indicado.'
+        }
+        Write-Host 'El webhook anterior de VerificaEC se moverá al dominio nuevo.'
     }
     Write-Host "Configurando @$($bot.username) para VerificaEC."
 

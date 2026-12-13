@@ -57,6 +57,8 @@ El bot responde consultas documentales en chats privados y enlaza las páginas d
 
 El token de BotFather se usa solo en la terminal para autenticar la activación con Telegram. En Cloudflare queda únicamente la clave que valida las entregas del webhook. Corre el script de nuevo si rotas el token en BotFather. [Secretos de Workers](https://developers.cloudflare.com/workers/configuration/secrets/) · [Webhooks de Telegram](https://core.telegram.org/bots/api#setwebhook)
 
+Para trasladar un bot que ya apunta a un dominio anterior de VerificaEC, usa `-ExpectedBot @nombre_del_bot -MigrateVerificaEC`. El script verifica el nombre con Telegram y solo admite dominios de despliegues previos del proyecto.
+
 ## Supabase remoto
 
 El proyecto alojado usa la referencia `akjgxiomxacjlarowjgx`. Las migraciones se gestionan desde la raíz con una sesión de Supabase CLI autorizada para ese proyecto.
