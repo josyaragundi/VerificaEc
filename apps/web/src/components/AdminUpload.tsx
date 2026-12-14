@@ -182,18 +182,24 @@ export function AdminUpload({
     const analysis = await analyzeSource(client, upload, plan, file, (page) =>
       setProgress(`Páginas analizadas hasta la ${page}…`),
     );
-    const pages = analysis.pages.filter((page) => page.text.trim()).map((page) => page.page);
-    if (!pages.length) throw new Error("El PDF no contiene texto legible para el chat.");
+    const pages = analysis.pages
+      .filter((page) => page.text.trim())
+      .map((page) => page.page);
+    if (!pages.length)
+      throw new Error("El PDF no contiene texto legible para el chat.");
     const published = await publishSource(
       client,
       upload.storage_path,
       pages,
       analysis.revision,
-      (count) => setProgress(`Indexando todo el contenido: ${count} fragmentos…`),
+      (count) =>
+        setProgress(`Indexando todo el contenido: ${count} fragmentos…`),
     );
     setNotice(
       `${plan.title} quedó analizado e incorporado al chat con ${published.pages.length} páginas completas.` +
-        (published.semantic ? "" : " La búsqueda por palabras quedó activa mientras se recuperan los vectores semánticos."),
+        (published.semantic
+          ? ""
+          : " La búsqueda por palabras quedó activa mientras se recuperan los vectores semánticos."),
     );
     showReview(undefined);
   }
@@ -247,25 +253,31 @@ export function AdminUpload({
           setExisting(upload);
           setSelection(undefined);
         }
-        const { data: documentId, error } = await client.rpc(
-          "register_document_source",
-          {
-            p_path: upload.storage_path,
-            p_name: upload.original_name,
-            p_type: upload.content_type,
-            p_bytes: upload.size_bytes,
-            p_source_url: officialUrl,
-            p_title: fields.get("title"),
-            p_candidate:
-              matchingPlan?.candidate_id ??
-              (candidate === "new" ? null : candidate || null),
-            p_candidate_name: fields.get("candidateName"),
-            p_office: fields.get("office"),
-            p_election: fields.get("election"),
-            p_jurisdiction: fields.get("jurisdiction"),
-            p_organization: fields.get("organization"),
-          },
-        );
+        const registrationArgs = {
+          p_path: upload.storage_path,
+          p_name: upload.original_name,
+          p_type: upload.content_type,
+          p_bytes: upload.size_bytes,
+          p_source_url: officialUrl,
+          p_title: fields.get("title"),
+          p_candidate_name: fields.get("candidateName"),
+          p_office: fields.get("office"),
+          p_organization: fields.get("organization"),
+        };
+        const { data: documentId, error } =
+          matchingPlan || candidate !== "new"
+            ? await client.rpc("register_document_source", {
+                ...registrationArgs,
+                p_candidate: matchingPlan?.candidate_id ?? (candidate || null),
+                p_election: null,
+                p_jurisdiction: null,
+              })
+            : await client.rpc("register_document_source_v2", {
+                ...registrationArgs,
+                p_election_name: fields.get("electionName"),
+                p_jurisdiction_name: fields.get("jurisdictionName"),
+                p_jurisdiction_kind: fields.get("jurisdictionKind"),
+              });
         if (error) throw error;
         const { data: plan, error: planError } = await client
           .from("documents")
@@ -471,28 +483,31 @@ export function AdminUpload({
                     </label>
                     <label className="admin-field">
                       <span>Elección</span>
-                      <select
-                        name="election"
+                      <input
+                        name="electionName"
                         required
-                        defaultValue={catalog.elections[0]?.id ?? ""}
-                      >
-                        <option value="">Selecciona la elección</option>
-                        {catalog.elections.map(({ id, name }) => (
-                          <option key={id} value={id}>
-                            {name}
-                          </option>
-                        ))}
-                      </select>
+                        minLength={2}
+                        maxLength={180}
+                        placeholder="Elecciones seccionales 2027"
+                      />
                     </label>
                     <label className="admin-field">
                       <span>Jurisdicción</span>
-                      <select name="jurisdiction" required defaultValue="">
-                        <option value="">Selecciona la jurisdicción</option>
-                        {catalog.jurisdictions.map(({ id, name }) => (
-                          <option key={id} value={id}>
-                            {name}
-                          </option>
-                        ))}
+                      <input
+                        name="jurisdictionName"
+                        required
+                        minLength={2}
+                        maxLength={140}
+                        placeholder="Guayas"
+                      />
+                    </label>
+                    <label className="admin-field">
+                      <span>Tipo de jurisdicción</span>
+                      <select name="jurisdictionKind" defaultValue="province">
+                        <option value="country">País</option>
+                        <option value="province">Provincia</option>
+                        <option value="canton">Cantón</option>
+                        <option value="parish">Parroquia</option>
                       </select>
                     </label>
                     <label className="admin-field">
