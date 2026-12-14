@@ -469,11 +469,12 @@ export function AdminUpload({
   return (
     <>
       <section className="admin-card" aria-labelledby="admin-upload-title">
-        <h2 id="admin-upload-title">Importar un plan del CNE</h2>
+        <h2 id="admin-upload-title">Registrar documento electoral</h2>
         <p>
-          Sube el PDF o impórtalo desde el CNE. El análisis toma todo el
-          contenido, lee el texto digital y aplica OCR a las partes escaneadas
-          para incorporarlo automáticamente al chat.
+          Incorporación de fuentes al corpus RAG. Sube el PDF o impórtalo desde
+          el CNE. El análisis toma todo el contenido, lee el texto digital y
+          aplica OCR a las partes escaneadas para incorporarlo automáticamente
+          al chat.
         </p>
         <form
           ref={form}
