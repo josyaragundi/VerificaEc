@@ -48,7 +48,7 @@ const verificationLabels: Record<SourceVerification, string> = {
   different:
     "La copia difiere del original. Coteja el texto y la numeración de las páginas con el PDF oficial.",
   unavailable:
-    "El CNE no devolvió un PDF verificable. Comprueba el enlace antes de publicar.",
+    "La comprobación automática del CNE no estuvo disponible. Abre el PDF oficial y coteja las páginas para publicarlas.",
 };
 const methods = {
   digital: "Texto digital",
@@ -666,12 +666,7 @@ export function AdminUpload({
             <button
               type="button"
               className="primary"
-              disabled={
-                waiting ||
-                !confirmed ||
-                !review.verification ||
-                review.verification === "unavailable"
-              }
+              disabled={waiting || !confirmed}
               onClick={() => void publish(review)}
             >
               Publicar en el chat
