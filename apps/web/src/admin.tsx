@@ -39,10 +39,10 @@ function Admin() {
           <>
             <header className="admin-heading">
               <h1>Documentos fuente</h1>
-              <p>
-                Importa los planes oficiales, revisa sus páginas y publícalas
-                para la consulta en el chat.
-              </p>
+                <p>
+                  Importa un plan oficial y el sistema analiza todo su contenido
+                  para incorporarlo a la consulta en el chat.
+                </p>
             </header>
             <div className="admin-grid">
               <div>
