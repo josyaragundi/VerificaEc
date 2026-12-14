@@ -52,6 +52,18 @@ export function officialSourceUrl(value: string) {
     : "";
 }
 
+export function officialSourcePageUrl(value: string) {
+  const url = value.trim();
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && /(^|\.)cne\.gob\.ec$/i.test(parsed.hostname)
+      ? parsed.toString().replace(/\/$/, "")
+      : "";
+  } catch {
+    return "";
+  }
+}
+
 function normalizedText(value: string) {
   return value
     .toLocaleLowerCase("es-EC")

@@ -6,6 +6,7 @@ import {
   sourceImageRegions,
   sourceObjectName,
   mergeSourceText,
+  officialSourcePageUrl,
   officialSourceUrl,
   validateSourceFile,
 } from "../apps/web/src/lib/admin-files.ts";
@@ -57,6 +58,21 @@ test("reconoce el enlace directo y conserva la procedencia al quitar la referenc
     "",
   );
   assert.equal(officialSourceUrl(url + "?redirect=other"), "");
+});
+
+test("acepta únicamente páginas HTTPS del dominio oficial del CNE", () => {
+  assert.equal(
+    officialSourcePageUrl("https://www.cne.gob.ec/planificacion-electoral/"),
+    "https://www.cne.gob.ec/planificacion-electoral",
+  );
+  assert.equal(
+    officialSourcePageUrl("http://www.cne.gob.ec/planificacion-electoral"),
+    "",
+  );
+  assert.equal(
+    officialSourcePageUrl("https://cne.gob.ec.example.org/fuente"),
+    "",
+  );
 });
 
 test("combina texto digital y OCR sin repetir líneas ni trasladar datos personales", () => {

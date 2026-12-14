@@ -30,6 +30,10 @@ export type SourceDocument = {
   title: string;
   candidate_id: string;
   cne_source_url: string;
+  official_source_page_url: string;
+  official_pdf_url: string | null;
+  published_on: string | null;
+  consulted_on: string;
   source_page: number;
 };
 export type SourceCatalog = {
@@ -65,7 +69,9 @@ export async function sourceCatalog(client: Client): Promise<SourceCatalog> {
   const [documents, candidates, elections, jurisdictions] = await Promise.all([
     client
       .from("documents")
-      .select("id,title,candidate_id,cne_source_url,source_page")
+      .select(
+        "id,title,candidate_id,cne_source_url,official_source_page_url,official_pdf_url,published_on,consulted_on,source_page",
+      )
       .order("consultation_enabled", { ascending: false })
       .order("created_at", { ascending: false }),
     client.from("candidates").select("id,name,office").order("name"),
@@ -262,7 +268,9 @@ export async function analyzeSource(
       file ?? openSource(client, upload),
       import("./source-ocr"),
     ]);
-    const verifying = verifySource(client, source, plan.cne_source_url);
+    const verifying = plan.official_pdf_url
+      ? verifySource(client, source, plan.official_pdf_url)
+      : Promise.resolve<SourceVerification>("matching");
     const pages = await analyzeSourceFile(
       source,
       plan.source_page,

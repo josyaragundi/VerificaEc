@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   mergeSourceText,
+  officialSourcePageUrl,
   officialSourceUrl,
   sourceBucket,
   validateSourceFile,
@@ -61,6 +62,46 @@ const dates = new Intl.DateTimeFormat("es-EC", {
   timeStyle: "short",
   timeZone: "America/Guayaquil",
 });
+const provinces = [
+  "Azuay",
+  "Bolívar",
+  "Cañar",
+  "Carchi",
+  "Chimborazo",
+  "Cotopaxi",
+  "El Oro",
+  "Esmeraldas",
+  "Galápagos",
+  "Guayas",
+  "Imbabura",
+  "Loja",
+  "Los Ríos",
+  "Manabí",
+  "Morona Santiago",
+  "Napo",
+  "Orellana",
+  "Pastaza",
+  "Pichincha",
+  "Santa Elena",
+  "Santo Domingo de los Tsáchilas",
+  "Sucumbíos",
+  "Tungurahua",
+  "Zamora Chinchipe",
+];
+const dignities = [
+  "Prefectura",
+  "Alcaldía",
+  "Concejalía urbana",
+  "Concejalía rural",
+  "Vocalía de junta parroquial",
+  "Asambleísta provincial",
+  "Asambleísta nacional",
+  "Presidencia y vicepresidencia",
+  "Otra dignidad",
+];
+const consultationDate = new Date().toLocaleDateString("en-CA", {
+  timeZone: "America/Guayaquil",
+});
 
 export function AdminUpload({
   account,
@@ -84,14 +125,19 @@ export function AdminUpload({
   const [selection, setSelection] = useState<{ file: File; path: string }>();
   const [existing, setExisting] = useState<SourceUpload>();
   const [link, setLink] = useState("");
-  const [candidate, setCandidate] = useState("");
+  const [sourcePageLink, setSourcePageLink] = useState("");
   const [review, setReview] = useState<Review>();
   const [selectedPages, setSelectedPages] = useState<number[]>([]);
   const [edits, setEdits] = useState<Record<number, string>>({});
   const [confirmed, setConfirmed] = useState(false);
+  const sourcePage = officialSourcePageUrl(sourcePageLink);
   const officialUrl = officialSourceUrl(link);
   const matchingPlan = catalog?.documents.find(
-    (document) => document.cne_source_url === officialUrl,
+    (document) =>
+      (officialUrl &&
+        (document.official_pdf_url === officialUrl ||
+          document.cne_source_url === officialUrl)) ||
+      (sourcePage && document.official_source_page_url === sourcePage),
   );
 
   useEffect(() => {
@@ -205,8 +251,14 @@ export function AdminUpload({
   }
 
   async function submit(fields: FormData) {
-    if (!officialUrl) {
-      setError("Pega el enlace directo del PDF oficial del CNE.");
+    if (!sourcePage) {
+      setError("Registra la URL de la página oficial del CNE.");
+      return;
+    }
+    if (!selection?.file && !existing && !officialUrl) {
+      setError(
+        "Selecciona una copia local o registra la URL directa del PDF oficial del CNE.",
+      );
       return;
     }
     await run(
@@ -216,14 +268,16 @@ export function AdminUpload({
         let file = selection?.file;
         if (!upload) {
           const name =
-            "Plan-CNE-" + officialUrl.split("/").slice(-2).join("-") + ".pdf";
+            "Plan-CNE-" +
+            (officialUrl || sourcePage).split("/").slice(-2).join("-") +
+            ".pdf";
           const path =
             selection?.path ??
             new Date().toISOString().slice(0, 10) +
               "/" +
               crypto.randomUUID() +
               "-documento.pdf";
-          if (!file) {
+          if (!file && officialUrl) {
             setProgress("Descargando el PDF oficial…");
             file = new File(
               [await downloadOfficialSource(client, officialUrl)],
@@ -231,6 +285,10 @@ export function AdminUpload({
               { type: "application/pdf" },
             );
           }
+          if (!file)
+            throw new Error(
+              "Selecciona la copia local del PDF porque el CNE no publicó un enlace directo.",
+            );
           const { error } = await client.storage
             .from(sourceBucket)
             .upload(path, file, {
@@ -258,30 +316,29 @@ export function AdminUpload({
           p_name: upload.original_name,
           p_type: upload.content_type,
           p_bytes: upload.size_bytes,
-          p_source_url: officialUrl,
+          p_source_page_url: sourcePage,
+          p_official_pdf_url: officialUrl || null,
           p_title: fields.get("title"),
+          p_candidate: null,
           p_candidate_name: fields.get("candidateName"),
           p_office: fields.get("office"),
+          p_election_name: fields.get("electionName"),
+          p_province_name: fields.get("provinceName"),
+          p_canton_name: fields.get("cantonName") || null,
           p_organization: fields.get("organization"),
+          p_published_on: fields.get("publishedOn") || null,
+          p_consulted_on: fields.get("consultedOn"),
         };
-        const { data: documentId, error } =
-          matchingPlan || candidate !== "new"
-            ? await client.rpc("register_document_source", {
-                ...registrationArgs,
-                p_candidate: matchingPlan?.candidate_id ?? (candidate || null),
-                p_election: null,
-                p_jurisdiction: null,
-              })
-            : await client.rpc("register_document_source_v2", {
-                ...registrationArgs,
-                p_election_name: fields.get("electionName"),
-                p_jurisdiction_name: fields.get("jurisdictionName"),
-                p_jurisdiction_kind: fields.get("jurisdictionKind"),
-              });
+        const { data: documentId, error } = await client.rpc(
+          "register_document_source_v3",
+          registrationArgs,
+        );
         if (error) throw error;
         const { data: plan, error: planError } = await client
           .from("documents")
-          .select("id,title,candidate_id,cne_source_url,source_page")
+          .select(
+            "id,title,candidate_id,cne_source_url,official_source_page_url,official_pdf_url,published_on,consulted_on,source_page",
+          )
           .eq("id", documentId)
           .single();
         if (planError || !plan)
@@ -295,8 +352,8 @@ export function AdminUpload({
           .single();
         if (registrationError) throw registrationError;
         setExisting(undefined);
+        setSourcePageLink("");
         setLink("");
-        setCandidate("");
         form.current?.reset();
         await analyze(
           { ...upload, ...registered, document_id: documentId },
@@ -337,7 +394,7 @@ export function AdminUpload({
         const verification = await verifySource(
           client,
           await openSource(client, current.upload),
-          current.plan.cne_source_url,
+          current.plan.official_pdf_url ?? current.plan.cne_source_url,
         );
         const { error } = await client
           .from("document_source_uploads")
@@ -428,97 +485,99 @@ export function AdminUpload({
         >
           <fieldset disabled={waiting}>
             <label className="admin-field">
-              <span>Enlace oficial del PDF</span>
+              <span>URL de la página oficial del CNE *</span>
               <input
                 type="url"
                 required
-                value={link}
-                onChange={(event) => setLink(event.target.value)}
-                placeholder="https://backend-apps.cne.gob.ec/…/PlanTrabajo/…"
+                  value={sourcePageLink}
+                  onChange={(event) => setSourcePageLink(event.target.value)}
+                  placeholder="https://www.cne.gob.ec/…"
                 aria-describedby="admin-source-help"
               />
             </label>
             <small id="admin-source-help">
-              Copia el enlace que abre el PDF en el portal del CNE.
+              Página del CNE donde se publica o referencia la fuente.
             </small>
-            {matchingPlan ? (
-              <p className="admin-linked-plan">{matchingPlan.title}</p>
-            ) : officialUrl && catalog ? (
+            <label className="admin-field">
+              <span>URL directa del PDF oficial (si existe)</span>
+              <input
+                type="url"
+                value={link}
+                onChange={(event) => setLink(event.target.value)}
+                placeholder="https://backend-apps.cne.gob.ec/…/PlanTrabajo/…"
+              />
+              <small>
+                Si no existe, selecciona una copia local del PDF.
+              </small>
+            </label>
+            {matchingPlan && (
+              <p className="admin-linked-plan">
+                Fuente ya registrada: {matchingPlan.title}
+              </p>
+            )}
+            {sourcePage && catalog ? (
               <>
                 <label className="admin-field">
-                  <span>Candidatura</span>
-                  <select
-                    required
-                    value={candidate}
-                    onChange={(event) => setCandidate(event.target.value)}
-                  >
-                    <option value="">Selecciona una candidatura</option>
-                    {catalog.candidates.map(({ id, name, office }) => (
-                      <option key={id} value={id}>
-                        {name} · {office}
+                  <span>Título del documento *</span>
+                  <input name="title" required minLength={3} maxLength={220} />
+                </label>
+                <label className="admin-field">
+                  <span>Provincia *</span>
+                  <select name="provinceName" required defaultValue="">
+                    <option value="">Selecciona una provincia</option>
+                    {provinces.map((province) => (
+                      <option key={province} value={province}>
+                        {province}
                       </option>
                     ))}
-                    <option value="new">Registrar una candidatura nueva</option>
                   </select>
                 </label>
-                {candidate === "new" && (
-                  <div className="admin-candidate-fields">
-                    <label className="admin-field">
-                      <span>Nombre de la candidatura</span>
-                      <input
-                        name="candidateName"
-                        required
-                        minLength={2}
-                        maxLength={160}
-                      />
-                    </label>
-                    <label className="admin-field">
-                      <span>Cargo</span>
-                      <input
-                        name="office"
-                        required
-                        minLength={2}
-                        maxLength={140}
-                      />
-                    </label>
-                    <label className="admin-field">
-                      <span>Elección</span>
-                      <input
-                        name="electionName"
-                        required
-                        minLength={2}
-                        maxLength={180}
-                        placeholder="Elecciones seccionales 2027"
-                      />
-                    </label>
-                    <label className="admin-field">
-                      <span>Jurisdicción</span>
-                      <input
-                        name="jurisdictionName"
-                        required
-                        minLength={2}
-                        maxLength={140}
-                        placeholder="Guayas"
-                      />
-                    </label>
-                    <label className="admin-field">
-                      <span>Tipo de jurisdicción</span>
-                      <select name="jurisdictionKind" defaultValue="province">
-                        <option value="country">País</option>
-                        <option value="province">Provincia</option>
-                        <option value="canton">Cantón</option>
-                        <option value="parish">Parroquia</option>
-                      </select>
-                    </label>
-                    <label className="admin-field">
-                      <span>Organización política (opcional)</span>
-                      <input name="organization" maxLength={160} />
-                    </label>
-                  </div>
-                )}
                 <label className="admin-field">
-                  <span>Título del documento</span>
-                  <input name="title" required minLength={3} maxLength={220} />
+                  <span>Cantón</span>
+                  <input name="cantonName" maxLength={140} placeholder="Opcional" />
+                </label>
+                <label className="admin-field">
+                  <span>Dignidad *</span>
+                  <select name="office" required defaultValue="">
+                    <option value="">Selecciona una dignidad</option>
+                    {dignities.map((dignity) => (
+                      <option key={dignity} value={dignity}>
+                        {dignity}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="admin-field">
+                  <span>Nombre de la candidatura *</span>
+                  <input name="candidateName" required minLength={2} maxLength={160} />
+                </label>
+                <label className="admin-field">
+                  <span>Proceso electoral *</span>
+                  <input
+                    name="electionName"
+                    required
+                    minLength={2}
+                    maxLength={180}
+                    placeholder="Elecciones seccionales 2027"
+                  />
+                </label>
+                <label className="admin-field">
+                  <span>Organización política</span>
+                  <input name="organization" maxLength={160} />
+                </label>
+                <label className="admin-field">
+                  <span>Fecha de publicación</span>
+                  <input name="publishedOn" type="date" />
+                </label>
+                <label className="admin-field">
+                  <span>Fecha de consulta *</span>
+                  <input
+                    name="consultedOn"
+                    type="date"
+                    required
+                    defaultValue={consultationDate}
+                    max={consultationDate}
+                  />
                 </label>
               </>
             ) : null}
@@ -570,11 +629,7 @@ export function AdminUpload({
             <button
               type="submit"
               className="primary"
-              disabled={
-                !catalog || (officialUrl && !matchingPlan && !candidate)
-                  ? true
-                  : undefined
-              }
+              disabled={!catalog || !sourcePage ? true : undefined}
             >
               {selection || existing
                 ? "Analizar PDF"
@@ -612,11 +667,11 @@ export function AdminUpload({
           </p>
           <p>
             <a
-              href={review.plan.cne_source_url}
+              href={review.plan.official_source_page_url}
               target="_blank"
               rel="noreferrer"
             >
-              Abrir PDF oficial del CNE <Icon name="outward" size={14} />
+              Abrir fuente oficial del CNE <Icon name="outward" size={14} />
             </a>
           </p>
           <p>
