@@ -81,6 +81,8 @@ export function mergeSourceText(digital: string, scans: string[]) {
       if (
         !normalized ||
         seen.has(normalized) ||
+        normalized.startsWith("lee esta pagina escaneada y transcribe") ||
+        normalized.startsWith("conserva cifras nombres encabezados") ||
         digitalText.includes(" " + normalized + " ")
       )
         continue;
