@@ -82,7 +82,7 @@ El manifiesto `python/ingestion/planes_2027.json` reúne los 23 PDF válidos de 
 
 Desde `/admin`, una cuenta administradora puede pegar el enlace directo del CNE e importar el PDF oficial o subir una copia local. El archivo se guarda en el bucket privado `source-documents` y se compara por SHA-256 con el original. El análisis admite hasta 50 MB y 160 páginas por PDF. Extrae el texto digital y aplica OCR a los escaneos y a las regiones de imagen de las páginas mixtas.
 
-En **Revisar páginas para el chat**, el administrador puede corregir la transcripción, cotejarla con el original y publicar las páginas programáticas elegidas. El chat cita cada página física y enlaza al PDF oficial. La transcripción queda en privado y un análisis interrumpido se puede reintentar desde el historial.
+Después de analizar el PDF, el sistema incorpora automáticamente todas las páginas con contenido al chat, conserva el número físico de cada página y enlaza la fuente oficial del CNE. Si una carga se interrumpe, la transcripción se conserva en privado y se puede reintentar desde el historial.
 
 ```powershell
 .\.venv\Scripts\python.exe -m python.ingestion --manifest python/ingestion/planes_2027.json --output data/cne --consulted-on 2026-12-10

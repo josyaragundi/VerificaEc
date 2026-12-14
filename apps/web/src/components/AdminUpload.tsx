@@ -40,7 +40,7 @@ const statusLabels: Record<SourceStatus, string> = {
   ocr_pending: "Pendiente de análisis",
   processing: "Analizando",
   ready: "Disponible en el chat",
-  review_required: "Pendiente de revisión",
+  review_required: "Análisis guardado · requiere reintento",
   failed: "El análisis se interrumpió",
 };
 const verificationLabels: Record<SourceVerification, string> = {
@@ -48,7 +48,7 @@ const verificationLabels: Record<SourceVerification, string> = {
   different:
     "La copia difiere del original. Coteja el texto y la numeración de las páginas con el PDF oficial.",
   unavailable:
-    "La comprobación automática del CNE no estuvo disponible. Abre el PDF oficial y coteja las páginas para publicarlas.",
+    "La comprobación automática del CNE no estuvo disponible. El contenido se conserva para reintentar el análisis.",
 };
 const methods = {
   digital: "Texto digital",
@@ -182,7 +182,20 @@ export function AdminUpload({
     const analysis = await analyzeSource(client, upload, plan, file, (page) =>
       setProgress(`Páginas analizadas hasta la ${page}…`),
     );
-    showReview({ upload, plan, ...analysis });
+    const pages = analysis.pages.filter((page) => page.text.trim()).map((page) => page.page);
+    if (!pages.length) throw new Error("El PDF no contiene texto legible para el chat.");
+    const published = await publishSource(
+      client,
+      upload.storage_path,
+      pages,
+      analysis.revision,
+      (count) => setProgress(`Indexando todo el contenido: ${count} fragmentos…`),
+    );
+    setNotice(
+      `${plan.title} quedó analizado e incorporado al chat con ${published.pages.length} páginas completas.` +
+        (published.semantic ? "" : " La búsqueda por palabras quedó activa mientras se recuperan los vectores semánticos."),
+    );
+    showReview(undefined);
   }
 
   async function submit(fields: FormData) {
@@ -389,8 +402,9 @@ export function AdminUpload({
       <section className="admin-card" aria-labelledby="admin-upload-title">
         <h2 id="admin-upload-title">Importar un plan del CNE</h2>
         <p>
-          Sube el PDF o impórtalo desde el CNE. El análisis lee el texto digital
-          y aplica OCR a las partes escaneadas.
+          Sube el PDF o impórtalo desde el CNE. El análisis toma todo el
+          contenido, lee el texto digital y aplica OCR a las partes escaneadas
+          para incorporarlo automáticamente al chat.
         </p>
         <form
           ref={form}
